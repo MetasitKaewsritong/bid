@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YieldSpot — ตลาดสปอต &amp; สัญญาล่วงหน้าระยะสั้น</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { sans: ['Plus Jakarta Sans','Noto Sans Thai','system-ui','sans-serif'] },
+    colors: { brand: {50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',
+                      500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b'} },
+    keyframes: {
+      fadeUp:{'0%':{transform:'translateY(8px)',opacity:'0'},'100%':{transform:'translateY(0)',opacity:'1'}},
+      ring:{'0%':{transform:'scale(.85)',opacity:'.6'},'100%':{transform:'scale(2)',opacity:'0'}}
+    },
+    animation: { fadeUp:'fadeUp .22s ease-out both', ring:'ring 2s ease-out infinite' }
+  }}
+}
+</script>
+
+<style>
+  html,body{height:100%}
+  body{overscroll-behavior:none}
+  #map{height:100%;width:100%;background:#e6ecef;z-index:0}
+  .leaflet-container{font-family:'Plus Jakarta Sans','Noto Sans Thai',sans-serif}
+  .leaflet-control-zoom a{border-radius:10px!important;color:#334155!important;border:1px solid #e2e8f0!important}
+  .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.75)!important}
+
+  .pin{position:relative;width:28px;height:28px;display:grid;place-items:center;cursor:pointer}
+  .pin .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;
+    border:2.5px solid #fff;box-shadow:0 2px 8px rgba(15,23,42,.3);transition:transform .18s cubic-bezier(.22,1,.36,1)}
+  .pin .dot svg{width:12px;height:12px;stroke-width:2.8}
+  .pin .ring{position:absolute;inset:1px;border-radius:50%;border:2px solid currentColor;animation:ring 2s ease-out infinite;pointer-events:none}
+  .pin:hover .dot,.pin.on .dot{transform:scale(1.3)}
+  .pin.on .dot{box-shadow:0 0 0 5px rgba(5,150,105,.22),0 3px 12px rgba(15,23,42,.35)}
+  .s-open .dot{background:#059669} .s-open{color:#059669}
+  .s-low  .dot{background:#f59e0b} .s-low{color:#f59e0b}
+  .s-full .dot{background:#94a3b8} .s-full{color:#94a3b8;opacity:.72}
+
+  .sc::-webkit-scrollbar{width:8px;height:8px}
+  .sc::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px;border:2px solid transparent;background-clip:content-box}
+  .sc::-webkit-scrollbar-track{background:transparent}
+
+  .tnum{font-variant-numeric:tabular-nums}
+  #drawer{transition:transform .32s cubic-bezier(.22,1,.36,1)}
+  body[data-drawer="closed"] #drawer{transform:translateX(105%)}
+
+  .sline{height:3px;flex:1;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:15px}
+  .sline > i{display:block;height:100%;width:0;background:#059669;border-radius:99px;transition:width .5s cubic-bezier(.22,1,.36,1)}
+
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+
+  @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+
+<body class="font-sans bg-slate-100 text-slate-800 antialiased" data-drawer="closed">
+<div class="h-dvh flex flex-col">
+
+  <!-- ═══════════ HEADER ═══════════ -->
+  <header class="h-16 shrink-0 bg-white border-b border-slate-200 flex items-center gap-2.5 px-3 sm:px-5 z-[1000] relative">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-brand-600 grid place-items-center">
+        <i data-lucide="crosshair" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="hidden sm:block leading-tight">
+        <div class="font-extrabold text-[15px] tracking-tight text-slate-900">YieldSpot</div>
+        <div class="text-[10.5px] text-slate-500 font-medium">Spot &amp; Short-term Forward Market</div>
+      </div>
+    </div>
+
+    <div class="h-8 w-px bg-slate-200 hidden md:block"></div>
+
+    <div class="relative flex-1 max-w-xs">
+      <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      <label for="q" class="sr-only">ค้นหา</label>
+      <input id="q" type="search" autocomplete="off" placeholder="ค้นหาสินค้า ผู้ขาย หรือจังหวัด…"
+        class="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-100 border border-transparent text-sm placeholder:text-slate-400
+               focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors" />
+    </div>
+
+    <div class="relative shrink-0">
+      <label for="crop" class="sr-only">ชนิดผลผลิต</label>
+      <select id="crop"
+        class="h-10 pl-3 pr-8 rounded-xl bg-slate-100 border border-transparent text-sm font-semibold appearance-none cursor-pointer max-w-[9.5rem]
+               focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors">
+        <option value="all">สินค้าทั้งหมด</option>
+      </select>
+      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+    </div>
+
+    <div class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0" role="group" aria-label="กรองตามหมวด">
+      <button data-cat="all"   class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ทั้งหมด</button>
+      <button data-cat="fruit" class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ผลไม้</button>
+      <button data-cat="field" class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">พืชไร่</button>
+      <button data-cat="aqua"  class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">สัตว์น้ำ</button>
+    </div>
+
+    <div class="hidden xl:flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0" role="group" aria-label="กรองตามประเภทสัญญา">
+      <button data-ct="all"  class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ทุกสัญญา</button>
+      <button data-ct="spot" class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">สปอต</button>
+      <button data-ct="fwd"  class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ล่วงหน้า</button>
+    </div>
+
+    <div class="flex-1 md:flex-none"></div>
+
+    <button id="btnAvail" class="hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0">
+      <i data-lucide="package-open" class="w-4 h-4"></i>เฉพาะที่ยังว่าง
+    </button>
+
+    <button id="btnList" class="lg:hidden h-10 w-10 grid place-items-center rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer" aria-label="เปิดรายการ">
+      <i data-lucide="list" class="w-5 h-5 text-slate-600"></i>
+    </button>
+
+    <div class="hidden xl:flex items-center gap-2.5 pl-3 border-l border-slate-200 shrink-0">
+      <div class="text-right leading-tight">
+        <div class="text-[13px] font-bold text-slate-900">สยามฟรุ๊ต โปรเซสซิ่ง</div>
+        <div class="text-[10.5px] text-slate-500 font-medium">ฝ่ายจัดซื้อวัตถุดิบ</div>
+      </div>
+      <div class="w-9 h-9 rounded-full bg-slate-800 text-white grid place-items-center text-[12px] font-bold">SF</div>
+    </div>
+  </header>
+
+  <!-- ═══════════ BODY ═══════════ -->
+  <div class="flex-1 relative flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+      class="absolute lg:static inset-y-0 left-0 z-[900] w-[320px] max-w-[85vw] shrink-0 bg-white border-r border-slate-200 flex flex-col
+             -translate-x-full lg:translate-x-0 transition-transform duration-300">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-baseline justify-between">
+        <h2 class="text-[13px] font-extrabold text-slate-900 uppercase tracking-wide">ล็อตในตลาด</h2>
+        <span id="count" class="text-[12px] font-semibold text-slate-500 tnum">0</span>
+      </div>
+      <div id="list" class="flex-1 overflow-y-auto sc p-2 space-y-1.5"></div>
+      <div class="px-3 py-2.5 border-t border-slate-200 bg-slate-50/70 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-600">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span>ยังว่าง</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>เหลือน้อย</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>เต็มแล้ว</span>
+      </div>
+    </aside>
+    <div id="scrim" class="hidden lg:hidden absolute inset-0 bg-slate-900/40 z-[890]"></div>
+
+    <!-- Map -->
+    <main class="flex-1 relative">
+      <div id="map" role="application" aria-label="แผนที่ล็อตผลผลิตทั่วประเทศไทย"></div>
+
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 z-[500] pointer-events-none w-[calc(100%-1.5rem)] max-w-lg">
+        <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 rounded-2xl grid grid-cols-3 divide-x divide-slate-200">
+          <div class="px-2 py-2 text-center">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">ล็อตที่แสดง</div>
+            <div class="text-[18px] font-extrabold text-slate-900 tnum" id="k1">0</div>
+          </div>
+          <div class="px-2 py-2 text-center">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">คงเหลือซื้อได้</div>
+            <div class="text-[18px] font-extrabold text-brand-700 tnum" id="k2">0</div>
+          </div>
+          <div class="px-2 py-2 text-center">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">มูลค่าคงเหลือ</div>
+            <div class="text-[18px] font-extrabold text-slate-900 tnum" id="k3">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="empty" class="hidden absolute inset-x-0 top-24 z-[500] mx-auto w-max max-w-[90%]">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-lg px-5 py-4 text-center animate-fadeUp">
+          <p class="text-sm font-bold text-slate-800">ไม่พบล็อตที่ตรงเงื่อนไข</p>
+          <button id="btnReset" class="mt-2.5 h-8 px-3.5 rounded-lg bg-slate-900 text-white text-[12.5px] font-bold hover:bg-slate-700 transition-colors cursor-pointer">ล้างตัวกรอง</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ═══════════ DRAWER ═══════════ -->
+    <section id="drawer" aria-labelledby="dName"
+      class="absolute inset-y-0 right-0 z-[950] w-full sm:w-[430px] bg-slate-50 border-l border-slate-200 shadow-2xl flex flex-col">
+
+      <div class="shrink-0 bg-white border-b border-slate-200">
+        <div class="px-4 pt-4 pb-3 flex items-start gap-3">
+          <div id="dIcon" class="w-10 h-10 rounded-xl bg-brand-50 grid place-items-center shrink-0"></div>
+          <div class="min-w-0 flex-1">
+            <h3 id="dName" class="text-[15.5px] font-extrabold text-slate-900 leading-snug">—</h3>
+            <p id="dSub" class="text-[12px] text-slate-500 font-medium truncate">—</p>
+          </div>
+          <button id="dClose" class="w-9 h-9 grid place-items-center rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer" aria-label="ปิด">
+            <i data-lucide="x" class="w-5 h-5 text-slate-500"></i>
+          </button>
+        </div>
+        <nav class="px-2 flex gap-1" role="tablist">
+          <button class="tab flex-1 h-10 text-[13px] font-bold border-b-2 transition-colors cursor-pointer" data-t="main" role="tab">ล็อต &amp; AI</button>
+          <button class="tab flex-1 h-10 text-[13px] font-bold border-b-2 transition-colors cursor-pointer" data-t="deal" role="tab">ดีลของฉัน</button>
+          <button class="tab flex-1 h-10 text-[13px] font-bold border-b-2 transition-colors cursor-pointer" data-t="chat" role="tab">เจรจา</button>
+        </nav>
+      </div>
+
+      <!-- ══ TAB : LOT & AI ══ -->
+      <div id="tab-main" class="tab-p flex-1 overflow-y-auto sc p-3 space-y-3">
+
+        <!-- market card -->
+        <div class="rounded-2xl bg-white border border-slate-200 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wide">ราคาเสนอขาย</div>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="mPrice" class="text-[26px] leading-none font-extrabold text-slate-900 tnum">฿0</span>
+                <span class="text-[12px] font-bold text-slate-500">/ กก.</span>
+                <span id="mChg" class="ml-1 text-[11.5px] font-extrabold tnum"></span>
+              </div>
+              <div id="mStamp" class="text-[10.5px] text-slate-400 font-semibold mt-1"></div>
+            </div>
+            <span id="mContract" class="shrink-0 px-2.5 h-7 inline-flex items-center gap-1.5 rounded-lg border text-[12px] font-extrabold"></span>
+          </div>
+
+          <div class="mt-3.5 pt-3.5 border-t border-slate-100">
+            <div class="flex justify-between gap-3 text-[12px] font-bold">
+              <span class="text-slate-600 shrink-0">ช่วงส่งมอบ</span><span id="mWin" class="text-slate-900 text-right">—</span>
+            </div>
+            <div class="mt-2.5 flex justify-between text-[12px] font-bold">
+              <span class="text-slate-600">คงเหลือในล็อต</span>
+              <span id="mRemain" class="tnum text-slate-900">—</span>
+            </div>
+            <div class="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden flex">
+              <div id="mBarOther" class="h-full bg-slate-300 transition-all duration-500" style="width:0%"></div>
+              <div id="mBarMine"  class="h-full bg-brand-600 transition-all duration-500" style="width:0%"></div>
+            </div>
+            <div class="mt-1.5 flex gap-3 text-[10.5px] font-semibold text-slate-500">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-slate-300"></span>ผู้ซื้อรายอื่นจอง</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-brand-600"></span>ดีลของฉัน</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI card -->
+        <div class="rounded-2xl bg-slate-900 text-white p-4 relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-32 h-32 rounded-full bg-brand-500/15"></div>
+          <div class="relative">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-brand-300 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>AI Yield Prediction
+              </span>
+              <span id="aGrade" class="px-2 h-6 inline-flex items-center rounded-md bg-white/10 text-[11px] font-bold text-right">—</span>
+            </div>
+
+            <div class="mt-2.5 flex items-end gap-1.5">
+              <span id="aVol" class="text-[34px] leading-none font-extrabold tracking-tight tnum">0</span>
+              <span id="aUnit" class="text-[14px] font-bold text-slate-300 mb-0.5">ตัน</span>
+            </div>
+            <div id="aRange" class="mt-1 text-[12px] font-bold text-brand-300 tnum">—</div>
+
+            <div class="mt-3.5 pt-3.5 border-t border-white/10">
+              <div class="flex justify-between text-[11px] font-bold">
+                <span class="text-slate-400 uppercase tracking-wide">AI Yield Confidence</span>
+                <span id="aTxt" class="tnum text-white">0%</span>
+              </div>
+              <div class="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden">
+                <div id="aBar" class="h-full rounded-full bg-brand-400 transition-all duration-500" style="width:0%"></div>
+              </div>
+              <p class="mt-2 text-[10.5px] text-slate-400 leading-relaxed">
+                ความมั่นใจว่าผลผลิตจะออกตามที่คาด — คนละตัวกับสถานะดีล การวางมัดจำไม่ทำให้ตัวเลขนี้ขยับ
+              </p>
+              <dl id="aWhy" class="mt-2.5 space-y-1 text-[11px]"></dl>
+            </div>
+          </div>
+        </div>
+
+        <!-- seller card -->
+        <div class="rounded-2xl bg-white border border-slate-200 p-4">
+          <dl class="space-y-2 text-[13px]" id="dInfo"></dl>
+          <div class="mt-3.5 pt-3.5 border-t border-slate-100">
+            <div class="flex items-baseline justify-between">
+              <span class="text-[11.5px] font-extrabold text-slate-700 uppercase tracking-wide">กำลังผลิตรายปี</span>
+              <span id="hUnit" class="text-[10.5px] font-semibold text-slate-400">หน่วย: ตัน/ปี</span>
+            </div>
+            <div id="dHist" class="mt-2.5 flex items-end gap-1.5 h-16"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ TAB : MY DEAL ══ -->
+      <div id="tab-deal" class="tab-p hidden flex-1 overflow-y-auto sc p-3 space-y-3">
+
+        <div class="rounded-2xl bg-white border border-slate-200 p-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h4 class="text-[12px] font-extrabold text-slate-900 uppercase tracking-wide">สถานะดีลของฉัน</h4>
+              <p id="pFlowLbl" class="text-[11px] text-slate-500 font-medium truncate">—</p>
+            </div>
+            <span id="pChip" class="shrink-0 px-2.5 h-7 inline-flex items-center gap-1.5 rounded-lg border text-[12px] font-extrabold">—</span>
+          </div>
+
+          <div id="stepper" class="mt-4 flex items-start"></div>
+          <p id="pDesc" class="mt-4 text-[12px] leading-relaxed text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></p>
+        </div>
+
+        <div class="rounded-2xl bg-white border border-slate-200 p-4">
+          <h4 class="text-[12px] font-extrabold text-slate-900 uppercase tracking-wide">คำสั่งซื้อ</h4>
+
+          <div class="mt-3">
+            <label for="qty" class="text-[11.5px] font-bold text-slate-600">ปริมาณที่ต้องการ</label>
+            <div class="mt-1 flex items-center gap-1.5">
+              <button id="qMinus" class="w-10 h-10 shrink-0 grid place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none" aria-label="ลดปริมาณ">
+                <i data-lucide="minus" class="w-4 h-4 text-slate-600"></i></button>
+              <input id="qty" type="number" min="1" step="1"
+                class="w-full h-10 text-center rounded-lg bg-slate-100 border border-transparent text-[15px] font-extrabold tnum
+                       focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors
+                       disabled:text-slate-500" />
+              <button id="qPlus" class="w-10 h-10 shrink-0 grid place-items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none" aria-label="เพิ่มปริมาณ">
+                <i data-lucide="plus" class="w-4 h-4 text-slate-600"></i></button>
+            </div>
+            <p id="qHint" class="mt-1 text-[10.5px] font-semibold text-slate-500 tnum">—</p>
+          </div>
+
+          <dl class="mt-3.5 pt-3.5 border-t border-slate-100 space-y-2 text-[13px]" id="dTerms"></dl>
+
+          <div class="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="triangle-alert" class="w-3.5 h-3.5 text-amber-700 shrink-0"></i>
+              <span class="text-[11.5px] font-extrabold text-amber-900">เงื่อนไขผลผลิตคลาดเคลื่อน</span>
+            </div>
+            <p id="tolTxt" class="mt-1.5 text-[11.5px] leading-relaxed text-amber-900/90"></p>
+          </div>
+
+          <div class="mt-3 flex gap-2">
+            <button id="bNext" class="flex-1 h-12 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[.98] text-white
+                    inline-flex flex-col items-center justify-center transition-all disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+              <span id="bNextTxt" class="text-[13.5px] font-extrabold leading-tight">ขั้นถัดไป</span>
+              <span id="bNextSub" class="text-[10.5px] font-semibold text-brand-100 leading-tight tnum"></span>
+            </button>
+            <button id="bBack" class="h-12 w-12 grid place-items-center rounded-xl border border-slate-300 bg-white hover:bg-slate-100
+                    transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer" aria-label="ย้อนกลับหนึ่งขั้น (โหมดสาธิต)">
+              <i data-lucide="undo-2" class="w-4 h-4 text-slate-600"></i>
+            </button>
+          </div>
+          <p class="mt-1.5 text-[10px] text-slate-400 font-semibold text-center">ปุ่มย้อนกลับใช้สำหรับสาธิตเท่านั้น — ระบบจริงต้องยื่นคำขอยกเลิกดีล</p>
+        </div>
+      </div>
+
+      <!-- ══ TAB : CHAT ══ -->
+      <div id="tab-chat" class="tab-p hidden flex-1 flex-col min-h-0">
+        <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center gap-2.5 shrink-0">
+          <div class="relative">
+            <div id="cAv" class="w-9 h-9 rounded-full bg-brand-100 text-brand-800 grid place-items-center text-[12px] font-extrabold">—</div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-brand-500 border-2 border-white"></span>
+          </div>
+          <div class="min-w-0">
+            <div id="cName" class="text-[13px] font-bold text-slate-900 truncate">—</div>
+            <div class="text-[11px] text-brand-600 font-semibold">ออนไลน์</div>
+          </div>
+        </div>
+        <div id="chat" class="flex-1 overflow-y-auto sc p-3.5 space-y-2.5 bg-slate-50"></div>
+        <div class="shrink-0 border-t border-slate-200 bg-white p-2.5">
+          <div id="quick" class="flex gap-1.5 overflow-x-auto sc pb-2"></div>
+          <form id="cForm" class="flex gap-2">
+            <label for="cIn" class="sr-only">พิมพ์ข้อความ</label>
+            <input id="cIn" autocomplete="off" placeholder="พิมพ์ข้อความ…"
+              class="flex-1 h-11 px-3.5 rounded-xl bg-slate-100 border border-transparent text-sm placeholder:text-slate-400
+                     focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors" />
+            <button type="submit" class="h-11 w-11 grid place-items-center rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white transition-all cursor-pointer" aria-label="ส่ง">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toasts" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[2000] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   1. MASTER DATA
+   ══════════════════════════════════════════════════════ */
+const CAT = {
+  fruit:{ label:'ผลไม้',    icon:'apple' },
+  field:{ label:'พืชไร่',   icon:'wheat' },
+  aqua :{ label:'สัตว์น้ำ', icon:'fish'  }
+};
+
+/* สองสายพานที่ต่างกันจริง — ของสปอตส่งมอบทันที ไม่ต้องรอนัดดูหน้างาน */
+const FLOW = {
+  spot: [
+    { n:'พูดคุยเจรจา', en:'In Discussion', icon:'messages-square',
+      d:'ตกลงปริมาณและราคาหน้าจุดรับของ ยังไม่มีข้อผูกพัน' },
+    { n:'ชำระเงิน',    en:'Payment',       icon:'wallet',
+      d:'ชำระเต็มจำนวนเข้าบัญชี Escrow ระบบตัดของออกจากตลาดทันที ผู้ขายเตรียมของตามรอบ' },
+    { n:'รับของ & ปิดดีล', en:'Delivered',  icon:'flag',
+      d:'ผู้ซื้อรับของและชั่งน้ำหนักที่จุดนัด ระบบปล่อยเงินให้ผู้ขายภายใน 24 ชม.' }
+  ],
+  fwd: [
+    { n:'พูดคุยเจรจา', en:'In Discussion', icon:'messages-square',
+      d:'สอบถามปริมาณ ราคา และเงื่อนไขส่งมอบ ตัวเลขยังเป็นการประเมินจาก AI ล้วน ยังไม่มีข้อผูกพัน' },
+    { n:'วางมัดจำ',    en:'Escrow Lock',   icon:'lock',
+      d:'วางมัดจำ 30% เข้าบัญชี Escrow ผู้ขายยืนยันปริมาณและเกรด ระบบกันโควตาส่วนนี้ออกจากตลาด' },
+    { n:'ดูหน้างาน',   en:'Buyer Site Visit', icon:'clipboard-check',
+      d:'ผู้ซื้อที่วางมัดจำแล้วลงพื้นที่ดูของจริง สุ่มตรวจคุณภาพและน้ำหนักก่อนอนุมัติเก็บเกี่ยว/จับ' },
+    { n:'ปิดดีล',      en:'Completed',     icon:'flag',
+      d:'ส่งมอบครบตามสัญญา ชำระส่วนที่เหลือ ระบบปล่อยเงิน Escrow ให้ผู้ขายอัตโนมัติ' }
+  ]
+};
+
+/* schema:
+   [ id, ชื่อล็อต, ผู้ขาย, จังหวัด, lat, lng, หมวด, สินค้า,
+     lot(ปริมาณล็อตนี้), annual(กำลังผลิต/ปี), price(บาท/กก.), chg7d(%),
+     inDays(อีกกี่วันเริ่มส่งมอบ), spanDays, cycle(รอบส่ง|''),
+     grade, unit, soldByOthers, stage, hist(3 ปีรายปี), onGrade%, ดีลที่ผ่านมา, wildCatch ] */
+const RAW = [
+ ['Y-01','ทุเรียนหมอนทอง พะโต๊ะ','สมชาย ศรีบุญเรือง','ชุมพร',9.7800,98.8700,'fruit','ทุเรียน',25,25,135,2.4,15,18,'','AA (ส่งออกจีน)','ตัน',6,1,[18,21,23],94,11,0],
+ ['Y-02','ทุเรียนนอกฤดู ท่าใหม่','ยงยุทธ วัฒนไพศาล','จันทบุรี',12.6113,102.1035,'fruit','ทุเรียน',18,18,195,5.1,88,25,'','A (นอกฤดู)','ตัน',12,2,[12,15,16],88,24,0],
+ ['Y-03','ลองกองเขาชะเมา','ธนากร บุญมี','ระยอง',12.9297,101.6875,'fruit','ลองกอง',22,22,45,-1.8,25,20,'','A (คัดช่อ)','ตัน',0,0,[17,19,20],91,14,0],
+ ['Y-04','มะม่วงน้ำดอกไม้นอกฤดู บางคล้า','วิภาดา แสงจันทร์','ฉะเชิงเทรา',13.6904,101.2079,'fruit','มะม่วง',26,26,95,3.2,78,20,'','A (ส่งออกญี่ปุ่น)','ตัน',4,0,[22,24,25],82,9,0],
+ ['Y-05','ลำไยนอกฤดู สันป่าตอง','อินทร์ คำแสน','เชียงใหม่',18.6262,98.8935,'fruit','ลำไย',68,68,52,1.1,42,20,'','AA (ช่อพรีเมียม)','ตัน',40,2,[59,64,70],89,31,0],
+ ['Y-06','อะโวคาโดแฮส ฝาง','บุญมี ปัญญาดี','เชียงใหม่',19.9214,99.2137,'fruit','อะโวคาโด',9,9,85,0.6,32,25,'','เบอร์ 1','ตัน',0,0,[6,7,8],80,5,0],
+ ['Y-07','มะพร้าวน้ำหอม ดำเนินสะดวก','สุนีย์ ปานทอง','ราชบุรี',13.5178,99.9584,'fruit','มะพร้าว',4,38,26,0,3,0,'ทุก 21 วัน','เบอร์ 1','ตัน',1,1,[30,34,36],85,12,0],
+ ['Y-08','สับปะรดปัตตาเวีย สามร้อยยอด','มานพ เกิดสุข','ประจวบคีรีขันธ์',12.2447,99.9111,'fruit','สับปะรด',190,190,9.5,-2.6,62,56,'','โรงงาน Brix 13+','ตัน',30,0,[185,196,203],79,18,0],
+ ['Y-09','เงาะโรงเรียน บ้านนาสาร','ชูศักดิ์ แซ่ลิ้ม','สุราษฎร์ธานี',8.7906,99.3711,'fruit','เงาะ',12,26,38,-3.4,9,20,'','A (ปลายฤดู)','ตัน',0,0,[22,25,26],87,15,0],
+ ['Y-10','ส้มโอขาวใหญ่ อัมพวา','เพ็ญศรี จันทร์ฉาย','สมุทรสงคราม',13.4258,99.9553,'fruit','ส้มโอ',15,15,55,1.9,17,25,'','A','ตัน',9,2,[13,14,15],90,13,0],
+ ['Y-11','กล้วยหอมทอง ท่ามะกา','วรรณา ทับทิม','กาญจนบุรี',14.0227,99.7628,'fruit','กล้วยหอม',5,44,24,0.4,2,0,'ทุก 14 วัน','ส่งออก','ตัน',5,2,[38,40,42],93,27,0],
+
+ ['Y-12','ปาล์มน้ำมัน พุนพิน','ประเสริฐ ทองใส','สุราษฎร์ธานี',9.1382,99.3215,'field','ปาล์มน้ำมัน',40,480,6.2,1.6,4,0,'ทุก 15 วัน','ทะลายสด OER 18%','ตัน',12,1,[430,455,468],96,63,0],
+ ['Y-13','ปาล์มน้ำมัน อ่าวลึก','สมพร ชูใจ','กระบี่',8.3806,98.7203,'field','ปาล์มน้ำมัน',30,365,6.0,1.6,6,0,'ทุก 15 วัน','ทะลายสด OER 17.5%','ตัน',0,0,[320,341,352],92,41,0],
+ ['Y-14','ยางแผ่นดิบ ทุ่งสง','เอกชัย หนูแก้ว','นครศรีธรรมราช',8.1667,99.6833,'field','ยางพารา',8,96,64,-4.2,22,0,'ส่งรายเดือน','ชั้น 3','ตัน',2,1,[88,91,93],88,35,0],
+ ['Y-15','มันสำปะหลัง ครบุรี','บรรจง มั่นคง','นครราชสีมา',14.5333,102.2667,'field','มันสำปะหลัง',600,600,3.1,2.8,73,66,'','เชื้อแป้ง 25%','ตัน',0,0,[540,588,601],84,22,0],
+ ['Y-16','อ้อยคั้นน้ำ บ้านไผ่','ทองสุข ภูมิดี','ขอนแก่น',16.0642,102.7314,'field','อ้อยคั้นน้ำ',15,180,2.4,0,5,0,'ทุกสัปดาห์','ลำสด สุพรรณบุรี 72','ตัน',5,1,[162,171,178],86,29,0],
+ ['Y-17','ข้าวโพดหวาน แม่สอด','จันทร์เพ็ญ วงศ์ไทย','ตาก',16.7167,98.5667,'field','ข้าวโพดหวาน',175,175,11,-1.2,49,18,'','เกรดโรงงาน','ตัน',120,2,[160,171,178],90,26,0],
+ ['Y-18','ข้าวโพดเลี้ยงสัตว์ หล่มสัก','สุริยา แสนสุข','เพชรบูรณ์',16.7667,101.2500,'field','ข้าวโพด',420,420,9.2,0.8,65,28,'','ความชื้น 14.5%','ตัน',0,0,[390,405,418],83,19,0],
+ ['Y-19','ข้าวหอมมะลิทุ่งกุลา ราษีไศล','คำพัน ศรีสมบัติ','ศรีสะเกษ',15.3400,104.1300,'field','ข้าวหอมมะลิ',320,320,16.2,1.4,83,35,'','กข.105 ชั้น 1','ตัน',200,2,[300,318,326],95,28,0],
+ ['Y-20','ข้าวหอมมะลิ ท่าตูม','บุญเลิศ พรมมา','สุรินทร์',15.3167,103.6833,'field','ข้าวหอมมะลิ',260,260,15.8,1.4,88,35,'','กข.105 ชั้น 1','ตัน',40,1,[248,255,266],91,21,0],
+ ['Y-21','กาแฟกะลาอราบิก้า แม่ลาน้อย','พาแอ พนากุล','แม่ฮ่องสอน',18.4000,97.9333,'field','กาแฟ',6,18,210,6.3,2,0,'สต็อกพร้อมส่ง','กะลา A (ฤดู 68/69)','ตัน',1,1,[14,16,17],94,17,0],
+
+ ['Y-22','กุ้งขาวแวนนาไม ปากพนัง','สมหมาย ทะเลใส','นครศรีธรรมราช',8.3536,100.2004,'aqua','กุ้งขาว',40,40,172,-2.1,55,2,'','ไซซ์ 60 ตัว/กก.','ตัน',16,2,[36,38,40],92,23,0],
+ ['Y-23','กุ้งขาวแวนนาไม บ้านแหลม','ปรีชา น้ำเค็ม','เพชรบุรี',13.2003,99.9667,'aqua','กุ้งขาว',27,27,158,-2.1,70,2,'','ไซซ์ 70 ตัว/กก.','ตัน',0,0,[24,26,27],89,16,0],
+ ['Y-24','ปลานิลกระชัง เขื่อนอุบลรัตน์','วิชัย น้ำใส','ขอนแก่น',16.7742,102.6231,'aqua','ปลานิล',6,56,68,1.5,2,0,'ทุกสัปดาห์','ไซซ์ 800 ก.','ตัน',6,2,[48,51,53],93,44,0],
+ ['Y-25','ปลากะพงขาว ทะเลสาบสงขลา','อาหมัด ยะโกะ','สงขลา',7.1500,100.5000,'aqua','ปลากะพง',21,21,142,2.7,45,2,'','ไซซ์ 1 กก.','ตัน',0,0,[20,21,22],86,12,0],
+ ['Y-26','ปลาทับทิมกระชัง แม่น้ำน่าน','สมบัติ ริมน้ำ','พิษณุโลก',16.8211,100.2659,'aqua','ปลาทับทิม',5,38,78,0.9,3,0,'ทุกสัปดาห์','ไซซ์ 900 ก.','ตัน',1,1,[32,34,36],90,33,0],
+ ['Y-27','หอยแมลงภู่ อ่างศิลา','ณรงค์ ชายทะเล','ชลบุรี',13.3200,100.9200,'aqua','หอยแมลงภู่',8,65,22,-1.4,4,0,'รายสัปดาห์','เบอร์กลาง','ตัน',2,1,[58,60,62],84,25,0],
+ ['Y-28','ปลาทูสด แพปลามหาชัย','สุชาติ เรือทอง','สมุทรสาคร',13.5475,100.2740,'aqua','ปลาทู',4,31,95,4.8,1,0,'เข้าท่าทุกเช้า','สดคัดพิเศษ','ตัน',0,0,[28,29,30],81,20,1],
+ ['Y-29','กุ้งก้ามกราม บางเลน','ธีรพงศ์ นาคทอง','นครปฐม',14.0089,100.1739,'aqua','กุ้งก้ามกราม',16,16,255,3.6,80,2,'','ไซซ์ 20 ตัว/กก.','ตัน',5,1,[14,15,16],88,14,0],
+ ['Y-30','ปลาหมึกกล้วย ปากน้ำชุมพร','วิรัช คลื่นลม','ชุมพร',10.4930,99.1830,'aqua','ปลาหมึก',3,22,185,-5.2,2,0,'เข้าท่าทุก 3 วัน','สดแช่น้ำแข็ง','ตัน',0,0,[19,20,21],85,18,1]
+];
+
+const KEYS=['id','name','owner','prov','lat','lng','cat','crop','lot','annual','price','chg',
+            'inDays','span','cycle','grade','unit','sold','stage','hist','onGrade','deals','wild'];
+const F = RAW.map(r=>{ const o={}; KEYS.forEach((k,i)=>o[k]=r[i]); return o; });
+
+/* ══════════════════════════════════════════════════════
+   2. DERIVED — สัญญา / วันส่งมอบ / ความมั่นใจของ AI
+   ══════════════════════════════════════════════════════ */
+const DAY = 864e5;
+const fmtD = d => d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
+
+/* ป้ายสัญญาคำนวณจากวันส่งมอบจริง จึงขัดแย้งกันเองไม่ได้ */
+function contractOf(days){
+  if(days <= 7) return { flow:'spot', label:'สปอต', short:'สปอต' };
+  const b = days<=30?30:days<=60?60:days<=90?90:120;
+  return { flow:'fwd', label:'ล่วงหน้า '+b+' วัน', short:b+' วัน' };
+}
+
+function volStat(h){
+  const m = h.reduce((a,b)=>a+b,0)/h.length;
+  const sd = Math.sqrt(h.reduce((a,b)=>a+(b-m)*(b-m),0)/h.length);
+  return { mean:m, cv: m ? sd/m*100 : 0 };
+}
+
+/* AI Yield Confidence = คุณสมบัติของ "ผลผลิต" ไม่ใช่ของ "ดีล"
+   หักคะแนนจากปัจจัยที่อธิบายได้ทั้งหมด */
+function yieldModel(f){
+  const cv = volStat(f.hist).cv;
+  const p = {
+    grade  : (100-f.onGrade)*0.6,
+    horizon: f.inDays/7,
+    vol    : cv*0.8,
+    wild   : f.wild ? 12 : 0,
+    thin   : f.deals < 10 ? (10-f.deals)*0.6 : 0
+  };
+  const conf = Math.max(45, Math.min(96, Math.round(100 - p.grade - p.horizon - p.vol - p.wild - p.thin)));
+  return { conf, tol: Math.max(3, Math.round((100-conf)*0.5)), cv, p };
+}
+
+F.forEach(f=>{
+  f.start   = new Date(Date.now() + f.inDays*DAY);
+  f.end     = new Date(f.start.getTime() + f.span*DAY);
+  f.contract= contractOf(f.inDays);
+  f.flow    = FLOW[f.contract.flow];
+  f.stage   = Math.min(f.stage, f.flow.length-1);
+  f.winTxt  = (f.span > 0 ? fmtD(f.start)+' – '+fmtD(f.end) : fmtD(f.start))
+              + (f.cycle ? ' ('+f.cycle+')' : '');
+  const m = yieldModel(f);
+  f.yconf=m.conf; f.tol=m.tol; f.cv=m.cv; f.pen=m.p;
+  f.lo = +(f.lot*(1-f.tol/100)).toFixed(1);
+  f.hi = +(f.lot*(1+f.tol/100)).toFixed(1);
+  f.priceAgo = 4 + Math.floor(Math.random()*55);
+});
+
+/* ══════════════════════════════════════════════════════
+   3. STATE
+   ══════════════════════════════════════════════════════ */
+const S = { q:'', crop:'all', cat:'all', ct:'all', availOnly:false, sel:null, tab:'main', deal:{}, chat:{}, mk:{} };
+F.forEach(f=>{
+  const free = f.lot - f.sold;
+  S.deal[f.id] = { stage:f.stage, qty: Math.max(1, Math.min(free, Math.round(f.lot*0.4))) };
+  S.chat[f.id] = [];
+});
+
+/* ดีลที่เดินไปไกลแล้วต้องมีร่องรอยการเจรจา */
+const seed = (id, arr) => S.chat[id] = arr.map((m,i)=>({
+  who:m[0], text:m[1], t:new Date(Date.now() - (arr.length-i)*23*6e4)
+}));
+seed('Y-02',[['them','ทุเรียนนอกฤดูล็อตนี้จองไปแล้ว 12 ตันครับ เหลืออีก 6 ตัน'],['me','ขอล็อกส่วนที่เหลือครับ เดี๋ยววางมัดจำผ่านระบบ']]);
+seed('Y-05',[['them','ลำไยนอกฤดูปีนี้ช่อสวยครับ พร้อมให้เข้ามาดูสวนได้เลย'],['me','รับทราบครับ วางมัดจำแล้วขอนัดเข้าไปดูสัปดาห์หน้า'],['them','ได้เลยครับ']]);
+seed('Y-11',[['me','ขอล็อตกล้วยหอมรอบนี้ทั้งหมด 5 ตันครับ'],['them','ได้ครับ ชำระผ่าน Escrow แล้วผมตัดให้เช้าวันนัดเลย'],['me','โอนแล้วครับ'],['them','รับของครบแล้วนะครับ ขอบคุณมากครับ']]);
+seed('Y-17',[['them','ข้าวโพดหวานล็อตนี้เหลือ 55 ตันครับ'],['me','วางมัดจำแล้ว ขอส่ง QC เข้าไปดูแปลงวันที่ 10 ครับ'],['them','สะดวกครับ']]);
+seed('Y-19',[['me','ขอจองส่วนที่เหลือทั้งหมดครับ'],['them','รับทราบครับ ทุ่งกุลาปีนี้น้ำดี ผลผลิตน่าจะเต็มที่'],['me','วางมัดจำเรียบร้อย ขอนัดดูแปลงกลางเดือนหน้า']]);
+seed('Y-22',[['them','กุ้งไซซ์ 60 รอบนี้จับได้ตามแผนครับ'],['me','วางมัดจำแล้วครับ ขอเข้าไปดูบ่อก่อนจับ 3 วัน']]);
+seed('Y-24',[['me','ขอ 6 ตันรอบนี้ครับ'],['them','ชำระแล้วผมจับให้เช้าวันจันทร์เลยครับ'],['me','โอนแล้วครับ'],['them','ส่งของครบแล้วนะครับ']]);
+seed('Y-12',[['them','รอบตัดหน้าสัปดาห์นี้ OER อยู่ที่ 18.2% ครับ']]);
+
+/* ══════════════════════════════════════════════════════
+   4. HELPERS
+   ══════════════════════════════════════════════════════ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>n.toLocaleString('th-TH',{maximumFractionDigits:1});
+const money=n=>'฿'+Math.round(n).toLocaleString('th-TH');
+const hh=d=>d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+const ic=()=>lucide.createIcons();
+const cur=()=>F.find(x=>x.id===S.sel);
+
+const D      = f => S.deal[f.id];
+const mine   = f => D(f).stage >= 1 ? D(f).qty : 0;
+const remain = f => Math.max(0, f.lot - f.sold - mine(f));
+const status = f => remain(f) <= 0 ? 'full' : (remain(f) < f.lot*0.5 ? 'low' : 'open');
+const STAT = {
+  open:{ label:'ยังว่าง',   dot:'bg-brand-600', pill:'bg-brand-50 text-brand-800 border-brand-200' },
+  low :{ label:'เหลือน้อย', dot:'bg-amber-500', pill:'bg-amber-50 text-amber-800 border-amber-200' },
+  full:{ label:'เต็มแล้ว',  dot:'bg-slate-400', pill:'bg-slate-100 text-slate-600 border-slate-200' }
+};
+const isSpot  = f => f.contract.flow === 'spot';
+const payRate = f => isSpot(f) ? 1 : 0.3;
+const payDue  = f => D(f).qty * 1000 * f.price * payRate(f);
+
+function toast(msg,icon){
+  const el=document.createElement('div');
+  el.className='pointer-events-auto animate-fadeUp bg-slate-900 text-white rounded-xl shadow-xl px-4 py-2.5 flex items-center gap-2.5 max-w-[90vw]';
+  el.innerHTML='<i data-lucide="'+(icon||'check')+'" class="w-4 h-4 text-brand-400 shrink-0"></i><span class="text-[13px] font-semibold">'+esc(msg)+'</span>';
+  $('#toasts').appendChild(el); ic();
+  setTimeout(()=>{el.style.transition='opacity .3s';el.style.opacity='0';setTimeout(()=>el.remove(),300);},3200);
+}
+
+/* ══════════════════════════════════════════════════════
+   5. MAP
+   ══════════════════════════════════════════════════════ */
+const map=L.map('map',{zoomControl:false}).setView([13.6,100.9],6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+const pinHTML=f=>{
+  const st=status(f);
+  return '<div class="pin s-'+st+'" data-id="'+f.id+'">'+(st==='open'?'<span class="ring"></span>':'')+
+         '<span class="dot"><i data-lucide="'+CAT[f.cat].icon+'"></i></span></div>';
+};
+function tip(f){
+  S.mk[f.id].bindTooltip('<b>'+esc(f.crop)+'</b> · '+esc(f.prov)+'<br><span style="color:#64748b">คงเหลือ '+
+    nf(remain(f))+'/'+nf(f.lot)+' '+f.unit+' · '+f.contract.label+'</span>',{direction:'top',offset:[0,-16],opacity:.97});
+}
+F.forEach(f=>{
+  S.mk[f.id]=L.marker([f.lat,f.lng],{icon:L.divIcon({className:'',html:pinHTML(f),iconSize:[28,28],iconAnchor:[14,14]}),title:f.name})
+    .addTo(map).on('click',()=>select(f.id,false));
+  tip(f);
+});
+ic();
+const repin=f=>{ S.mk[f.id].setIcon(L.divIcon({className:'',html:pinHTML(f),iconSize:[28,28],iconAnchor:[14,14]})); tip(f); ic(); mark(); };
+const mark=()=>$$('.pin').forEach(el=>el.classList.toggle('on',el.dataset.id===S.sel));
+
+/* ══════════════════════════════════════════════════════
+   6. FILTER + LIST
+   ══════════════════════════════════════════════════════ */
+const RANK={open:0,low:1,full:2};
+function shown(){
+  const q=S.q.trim().toLowerCase();
+  return F.filter(f=>{
+    if(S.cat!=='all'&&f.cat!==S.cat) return false;
+    if(S.crop!=='all'&&f.crop!==S.crop) return false;
+    if(S.ct!=='all'&&f.contract.flow!==S.ct) return false;
+    if(S.availOnly&&status(f)==='full') return false;
+    if(!q) return true;
+    return [f.name,f.owner,f.prov,f.crop,CAT[f.cat].label,f.contract.label].join(' ').toLowerCase().includes(q);
+  }).sort((a,b)=> RANK[status(a)]-RANK[status(b)] || a.inDays-b.inDays);
+}
+
+function card(f){
+  const st=status(f), t=STAT[st], on=S.sel===f.id;
+  return '<button data-id="'+f.id+'" class="fc w-full text-left rounded-xl border px-3 py-2.5 transition-all cursor-pointer '+
+    (on?'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/20':'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50')+
+    (st==='full'?' opacity-70':'')+'">'+
+    '<div class="flex items-center gap-2.5">'+
+      '<span class="w-7 h-7 rounded-lg '+(on?'bg-white':'bg-slate-100')+' grid place-items-center shrink-0">'+
+        '<i data-lucide="'+CAT[f.cat].icon+'" class="w-3.5 h-3.5 text-slate-600"></i></span>'+
+      '<div class="min-w-0 flex-1">'+
+        '<div class="text-[13px] font-bold text-slate-900 leading-snug truncate">'+esc(f.crop)+' · '+esc(f.prov)+'</div>'+
+        '<div class="text-[11px] text-slate-500 font-medium tnum">คงเหลือ '+nf(remain(f))+'/'+nf(f.lot)+' '+f.unit+' · ฿'+f.price+'/กก.</div>'+
+      '</div>'+
+      '<div class="shrink-0 flex flex-col items-end gap-1">'+
+        '<span class="inline-flex items-center gap-1 px-1.5 h-5 rounded-md border text-[10.5px] font-extrabold '+t.pill+'">'+
+          '<span class="w-1.5 h-1.5 rounded-full '+t.dot+'"></span>'+t.label+'</span>'+
+        '<span class="text-[10px] font-bold '+(isSpot(f)?'text-brand-700':'text-slate-500')+'">'+f.contract.short+'</span>'+
+      '</div>'+
+    '</div></button>';
+}
+
+function renderList(){
+  const l=shown();
+  $('#list').innerHTML = l.length ? l.map(card).join('')
+    : '<div class="py-10 text-center text-[12.5px] text-slate-500 font-medium">ไม่พบล็อตที่ตรงเงื่อนไข</div>';
+  $('#count').textContent = l.length+' ล็อต';
+  $('#empty').classList.toggle('hidden', l.length!==0);
+
+  const ids=new Set(l.map(f=>f.id));
+  F.forEach(f=>{ const m=S.mk[f.id];
+    if(ids.has(f.id)){ if(!map.hasLayer(m)) m.addTo(map); } else if(map.hasLayer(m)) map.removeLayer(m); });
+
+  const rTon=l.reduce((s,f)=>s+remain(f),0), rVal=l.reduce((s,f)=>s+remain(f)*1000*f.price,0);
+  $('#k1').textContent=l.length;
+  $('#k2').innerHTML=nf(rTon)+'<span class="text-[11px] font-bold"> ตัน</span>';
+  $('#k3').innerHTML=nf(rVal/1e6)+'<span class="text-[11px] font-bold"> ลบ.</span>';
+  ic(); mark();
+}
+
+[...new Set(F.map(f=>f.crop))].sort((a,b)=>a.localeCompare(b,'th')).forEach(c=>{
+  const o=document.createElement('option'); o.value=c; o.textContent=c; $('#crop').appendChild(o);
+});
+let tq; $('#q').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{S.q=e.target.value;renderList();},180);});
+$('#crop').addEventListener('change',e=>{S.crop=e.target.value;renderList();});
+
+const BASE_SEG='h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer ';
+function paintSeg(sel,attr,val,cls){ $$(sel).forEach(b=>{
+  const on=b.dataset[attr]===val;
+  b.className=cls+BASE_SEG+(on?'bg-white text-slate-900 shadow-sm':'text-slate-500 hover:text-slate-800');
+});}
+const paintCat=()=>paintSeg('.cat-btn','cat',S.cat,'cat-btn ');
+const paintCt =()=>paintSeg('.ct-btn','ct',S.ct,'ct-btn ');
+$$('.cat-btn').forEach(b=>b.addEventListener('click',()=>{S.cat=b.dataset.cat;paintCat();renderList();}));
+$$('.ct-btn').forEach(b=>b.addEventListener('click',()=>{S.ct=b.dataset.ct;paintCt();renderList();}));
+
+$('#btnAvail').addEventListener('click',()=>{S.availOnly=!S.availOnly;paintAvail();renderList();});
+function paintAvail(){
+  $('#btnAvail').className='hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0 '+
+    (S.availOnly?'bg-brand-50 border-brand-300 text-brand-800':'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+  ic();
+}
+$('#btnReset').addEventListener('click',()=>{S.q='';S.crop='all';S.cat='all';S.ct='all';S.availOnly=false;
+  $('#q').value='';$('#crop').value='all';paintCat();paintCt();paintAvail();renderList();});
+$('#list').addEventListener('click',e=>{const c=e.target.closest('.fc'); if(c) select(c.dataset.id,true);});
+
+const side=o=>{ $('#sidebar').classList.toggle('-translate-x-full',!o); $('#scrim').classList.toggle('hidden',!o); };
+$('#btnList').addEventListener('click',()=>side($('#sidebar').classList.contains('-translate-x-full')));
+$('#scrim').addEventListener('click',()=>side(false));
+
+/* ══════════════════════════════════════════════════════
+   7. DRAWER
+   ══════════════════════════════════════════════════════ */
+function select(id,fly){
+  S.sel=id; const f=F.find(x=>x.id===id);
+  document.body.dataset.drawer='open';
+  if(innerWidth<1024) side(false);
+  if(fly) map.flyTo([f.lat,f.lng+(innerWidth>=640?-.85:0)],9,{duration:.7});
+  renderList(); draw(); setTab(S.tab);
+}
+const closeDrawer=()=>{document.body.dataset.drawer='closed';S.sel=null;renderList();};
+$('#dClose').addEventListener('click',closeDrawer);
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.dataset.drawer==='open') closeDrawer(); });
+
+function setTab(t){
+  S.tab=t;
+  $$('.tab').forEach(b=>{ const on=b.dataset.t===t;
+    b.className='tab flex-1 h-10 text-[13px] font-bold border-b-2 transition-colors cursor-pointer '+
+      (on?'border-brand-600 text-brand-700':'border-transparent text-slate-500 hover:text-slate-800');
+    b.setAttribute('aria-selected',on); });
+  $$('.tab-p').forEach(p=>{ const on=p.id==='tab-'+t;
+    p.classList.toggle('hidden',!on); if(p.id==='tab-chat') p.classList.toggle('flex',on); });
+  if(t==='chat') sc();
+}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
+
+const row=(k,v)=>'<div class="flex items-start justify-between gap-3"><dt class="text-slate-500 font-medium shrink-0">'+esc(k)+
+                 '</dt><dd class="font-bold text-slate-900 text-right">'+v+'</dd></div>';
+
+function draw(){
+  const f=cur(); if(!f) return;
+
+  $('#dName').textContent=f.name;
+  $('#dSub').textContent=f.owner+' · จ.'+f.prov;
+  $('#dIcon').innerHTML='<i data-lucide="'+CAT[f.cat].icon+'" class="w-5 h-5 text-brand-700"></i>';
+
+  /* --- market --- */
+  $('#mPrice').textContent='฿'+f.price;
+  const up=f.chg>=0;
+  $('#mChg').innerHTML = f.chg===0 ? '<span class="text-slate-400">ทรงตัว</span>' : (up?'▲ ':'▼ ')+Math.abs(f.chg).toFixed(1)+'%';
+  $('#mChg').className='ml-1 text-[11.5px] font-extrabold tnum '+(f.chg===0?'':up?'text-brand-600':'text-rose-600');
+  $('#mStamp').textContent='อัปเดตราคา '+f.priceAgo+' นาทีที่แล้ว · เทียบ 7 วัน';
+  $('#mContract').innerHTML='<i data-lucide="'+(isSpot(f)?'zap':'calendar-clock')+'" class="w-3.5 h-3.5"></i>'+f.contract.label;
+  $('#mContract').className='shrink-0 px-2.5 h-7 inline-flex items-center gap-1.5 rounded-lg border text-[12px] font-extrabold '+
+    (isSpot(f)?'bg-brand-50 border-brand-200 text-brand-800':'bg-slate-100 border-slate-200 text-slate-700');
+  $('#mWin').textContent=f.winTxt;
+
+  $('#dInfo').innerHTML=[
+    row('หมวด / สินค้า', esc(CAT[f.cat].label)+' · '+esc(f.crop)),
+    row('ผู้ขาย', esc(f.owner)),
+    row('พิกัด', '<span class="tnum">'+f.lat.toFixed(3)+', '+f.lng.toFixed(3)+'</span>'),
+    row('ส่งมอบตรงเกรด', '<span class="tnum '+(f.onGrade>=85?'text-brand-700':'text-amber-600')+'">'+f.onGrade+'%</span>'+
+        '<span class="text-slate-400 font-semibold tnum"> จาก '+f.deals+' ดีล</span>'),
+    row('ปริมาณล็อตนี้', '<span class="tnum">'+nf(f.lot)+' '+f.unit+'</span>'+
+        (f.lot<f.annual?'<span class="text-slate-400 font-semibold tnum"> จาก '+nf(f.annual)+' '+f.unit+'/ปี</span>':''))
+  ].join('');
+
+  /* --- AI --- */
+  $('#aVol').textContent=nf(f.lot);
+  $('#aUnit').textContent=f.unit;
+  $('#aGrade').textContent=f.grade;
+  $('#aRange').textContent='ช่วงที่เป็นไปได้ '+nf(f.lo)+' – '+nf(f.hi)+' '+f.unit+' (±'+f.tol+'%)';
+  $('#aTxt').textContent=f.yconf+'%';
+  $('#aBar').style.width=f.yconf+'%';
+  $('#aBar').className='h-full rounded-full transition-all duration-500 '+
+    (f.yconf>=85?'bg-brand-400':f.yconf>=70?'bg-amber-400':'bg-rose-400');
+
+  const why=(k,v)=>'<div class="flex justify-between gap-3"><dt class="text-slate-400">'+esc(k)+
+    '</dt><dd class="font-bold tnum shrink-0 '+(v>6?'text-rose-300':v>3?'text-amber-300':'text-slate-300')+'">−'+v.toFixed(1)+'</dd></div>';
+  const w=[ why('ประวัติส่งมอบตรงเกรด '+f.onGrade+'%', f.pen.grade),
+            why('ระยะถึงวันส่งมอบ '+f.inDays+' วัน', f.pen.horizon),
+            why('ความผันผวนย้อนหลัง '+f.cv.toFixed(1)+'%', f.pen.vol) ];
+  if(f.pen.thin) w.push(why('ประวัติซื้อขายยังน้อย ('+f.deals+' ดีล)', f.pen.thin));
+  if(f.pen.wild) w.push(why('จับจากธรรมชาติ พยากรณ์ยาก', f.pen.wild));
+  $('#aWhy').innerHTML=w.join('');
+
+  /* --- annual history --- */
+  $('#hUnit').textContent='หน่วย: '+f.unit+'/ปี';
+  const yNow=new Date().getFullYear()+543;
+  const h=f.hist.map((v,i)=>({y:yNow-3+i,v:v,p:0})).concat([{y:yNow,v:f.annual,p:1}]);
+  const mx=Math.max.apply(null,h.map(x=>x.v));
+  $('#dHist').innerHTML=h.map(x=>'<div class="flex-1 flex flex-col items-center justify-end h-full gap-0.5">'+
+    '<span class="text-[10px] font-bold '+(x.p?'text-brand-700':'text-slate-500')+' tnum">'+nf(x.v)+'</span>'+
+    '<div class="w-full rounded-t '+(x.p?'bg-brand-500':'bg-slate-200')+' transition-all duration-500" style="height:'+Math.max(10,x.v/mx*100)+'%"></div>'+
+    '<span class="text-[9.5px] font-semibold '+(x.p?'text-brand-700':'text-slate-400')+' tnum">'+x.y+(x.p?'*':'')+'</span></div>').join('');
+
+  deal(); chatRender(); ic();
+}
+
+/* ══════════════════════════════════════════════════════
+   8. MY DEAL — pipeline + order builder
+   ══════════════════════════════════════════════════════ */
+function bars(f){
+  $('#mBarOther').style.width=(f.sold/f.lot*100)+'%';
+  $('#mBarMine').style.width=(mine(f)/f.lot*100)+'%';
+  $('#mRemain').textContent=nf(remain(f))+' / '+nf(f.lot)+' '+f.unit;
+}
+
+function deal(){
+  const f=cur(); if(!f) return;
+  const d=D(f), flow=f.flow, st=d.stage, last=flow.length-1;
+
+  bars(f);
+  $('#pFlowLbl').textContent=(isSpot(f)?'สายสปอต ':'สายล่วงหน้า ')+flow.length+' ขั้น · '+f.contract.label;
+  $('#pChip').innerHTML='<span class="w-1.5 h-1.5 rounded-full '+(st===0?'bg-slate-400':st===last?'bg-brand-600':'bg-amber-500')+'"></span>'+flow[st].n;
+  $('#pChip').className='shrink-0 px-2.5 h-7 inline-flex items-center gap-1.5 rounded-lg border text-[12px] font-extrabold '+
+    (st===0?'bg-slate-100 border-slate-200 text-slate-700':st===last?'bg-brand-50 border-brand-200 text-brand-800':'bg-amber-50 border-amber-200 text-amber-800');
+
+  let html='';
+  flow.forEach((s,i)=>{
+    const done=i<st, now=i===st;
+    const cl=done?'bg-brand-600 text-white border-brand-600'
+      : now?'bg-white border-[3px] border-brand-600 text-brand-700'
+      :'bg-white border-2 border-slate-200 text-slate-300';
+    html+='<div class="flex flex-col items-center gap-1 w-[70px] shrink-0">'+
+      '<div class="w-8 h-8 rounded-full grid place-items-center border-2 transition-all duration-300 '+cl+' '+(now?'scale-110':'')+'">'+
+        '<i data-lucide="'+(done?'check':s.icon)+'" class="w-4 h-4"></i></div>'+
+      '<div class="text-[10px] leading-tight text-center font-bold '+(done||now?'text-slate-700':'text-slate-400')+'">'+esc(s.n)+'</div></div>';
+    if(i<last) html+='<div class="sline"><i style="width:'+(i<st?100:0)+'%"></i></div>';
+  });
+  $('#stepper').innerHTML=html;
+  $('#pDesc').textContent='ขั้นที่ '+(st+1)+'/'+flow.length+' · '+flow[st].en+' — '+flow[st].d;
+
+  const free=f.lot-f.sold, q=$('#qty');
+  q.max=Math.max(1,free); q.value=d.qty; q.disabled = st>0 || free<=0;
+  $('#qHint').textContent = st>0
+    ? 'ล็อกปริมาณแล้วที่ขั้น "'+flow[1].n+'" — แก้ไขไม่ได้'
+    : 'จองได้สูงสุด '+nf(free)+' '+f.unit+' (ผู้ซื้อรายอื่นจองไปแล้ว '+nf(f.sold)+')';
+
+  updateTerms(); ic();
+}
+
+function updateTerms(){
+  const f=cur(); if(!f) return;
+  const d=D(f), flow=f.flow, st=d.stage, last=flow.length-1;
+  const total=d.qty*1000*f.price, due=payDue(f), free=f.lot-f.sold;
+
+  $('#qMinus').disabled = st>0 || d.qty<=1;
+  $('#qPlus').disabled  = st>0 || d.qty>=free;
+
+  $('#dTerms').innerHTML=[
+    row('ราคาต่อหน่วย','<span class="tnum">฿'+f.price+' / กก.</span>'),
+    row('มูลค่าคำสั่งซื้อ','<span class="tnum">'+money(total)+'</span>'),
+    row(isSpot(f)?'ชำระเต็มจำนวน':'มัดจำ 30%','<span class="tnum text-brand-700">'+money(due)+'</span>'),
+    row('ชำระปลายทาง', isSpot(f)?'<span class="text-slate-400">—</span>':'<span class="tnum">'+money(total-due)+'</span>')
+  ].join('');
+
+  const lo=d.qty*(1-f.tol/100), hi=d.qty*(1+f.tol/100);
+  $('#tolTxt').innerHTML='ส่งมอบได้ <b class="tnum">'+nf(lo)+'–'+nf(hi)+' '+f.unit+'</b> ถือว่าครบสัญญา (±'+f.tol+
+    '% ตามความมั่นใจของ AI) · หากขาดต่ำกว่านั้น ระบบคืน'+(isSpot(f)?'เงิน':'มัดจำ')+
+    'ตามส่วนที่ขาด และหักค่าปรับผู้ขาย 5% ของมูลค่าส่วนที่ขาด';
+
+  const done=st===last;
+  $('#bNext').disabled = done || (st===0 && free<=0);
+  $('#bNextTxt').textContent = done ? 'ปิดดีลเรียบร้อยแล้ว'
+    : st===0 ? (isSpot(f)?'ชำระเงินผ่าน Escrow':'วางมัดจำผ่าน Escrow') : flow[st+1].n;
+  $('#bNextSub').textContent = done ? ''
+    : st===0 ? money(due)+' · '+nf(d.qty)+' '+f.unit : 'ขั้นที่ '+(st+2)+'/'+flow.length;
+  $('#bBack').disabled = st===0;
+  bars(f);
+}
+
+function setQty(v){
+  const f=cur(); if(!f) return;
+  const free=f.lot-f.sold;
+  D(f).qty=Math.max(1,Math.min(free,Math.round(v)||1));
+  $('#qty').value=D(f).qty;
+  updateTerms();
+}
+$('#qty').addEventListener('input',e=>setQty(+e.target.value));
+$('#qMinus').addEventListener('click',()=>setQty(D(cur()).qty-1));
+$('#qPlus').addEventListener('click',()=>setQty(D(cur()).qty+1));
+
+$('#bNext').addEventListener('click',()=>{
+  const f=cur(); if(!f) return;
+  const d=D(f), last=f.flow.length-1; if(d.stage>=last) return;
+  const due=payDue(f);
+  d.stage++;
+  draw(); repin(f); renderList();
+  const s=f.flow[d.stage];
+  toast(d.stage===1
+    ? (isSpot(f)?'ชำระเงินสำเร็จ ':'วางมัดจำสำเร็จ ')+money(due)+' · ล็อก '+nf(d.qty)+' '+f.unit
+    : 'อัปเดตดีลเป็น "'+s.n+'"', s.icon);
+  bot(f, stageMsg(f,d.stage), 900);
+});
+$('#bBack').addEventListener('click',()=>{
+  const f=cur(); if(!f) return;
+  const d=D(f); if(d.stage===0) return;
+  d.stage--; draw(); repin(f); renderList();
+  toast('ย้อนกลับไป "'+f.flow[d.stage].n+'" (โหมดสาธิต)','undo-2');
+});
+
+/* ══════════════════════════════════════════════════════
+   9. CHAT
+   ══════════════════════════════════════════════════════ */
+function stageMsg(f,i){
+  if(isSpot(f)) return ['รับทราบครับ',
+    'ได้รับเงินผ่าน Escrow แล้วครับ ผมกันของไว้ให้ '+nf(D(f).qty)+' '+f.unit+' ตามรอบ'+(f.cycle?' '+f.cycle:'')+' เลยครับ',
+    'ส่งมอบครบแล้วนะครับ ขอบคุณมากครับ'][i];
+  return ['รับทราบครับ เดี๋ยวส่งข้อมูลล็อตเพิ่มเติมให้นะครับ',
+    'ได้รับแจ้งมัดจำ '+money(payDue(f))+' เข้า Escrow แล้วครับ ผมยืนยันปริมาณ '+nf(D(f).qty)+' '+f.unit+' เกรด '+f.grade+' ตามตกลง',
+    'สะดวกให้เข้ามาดูหน้างานได้เลยครับ ผมเตรียมตัวอย่างไว้ให้ดูด้วย',
+    'ส่งมอบครบแล้วครับ ขอบคุณมากครับ ไว้ร่วมงานกันอีกนะครับ'][i];
+}
+const GEN=['รับทราบครับ เดี๋ยวเช็คแล้วแจ้งกลับภายในวันนี้ครับ',
+  'ถ้าตกลงกันได้ ผมสะดวกให้เข้ามาดูของจริงได้ครับ',
+  'ตอนนี้มีผู้ซื้ออีกเจ้าสนใจอยู่ แนะนำให้ล็อกโควตาผ่านระบบก่อนครับ',
+  'ยินดีร่วมงานด้วยครับ'];
+const QUICK=['ขอราคาล่าสุด','เหลือกี่ตัน?','ขอใบรับรองมาตรฐาน','ขอเข้าไปดูหน้างาน','ถ้าผลผลิตไม่ถึงทำยังไง'];
+
+function bubble(m,n){
+  const me=m.who==='me';
+  return '<div class="flex '+(me?'justify-end':'justify-start')+' animate-fadeUp"><div class="max-w-[80%]">'+
+    (me?'':'<div class="text-[10px] font-bold text-slate-500 mb-0.5 ml-1">'+esc(n)+'</div>')+
+    '<div class="px-3 py-2 rounded-2xl text-[13px] leading-relaxed '+(me?'bg-brand-600 text-white rounded-br-md':'bg-white border border-slate-200 text-slate-800 rounded-bl-md')+'">'+esc(m.text)+'</div>'+
+    '<div class="text-[10px] text-slate-400 font-semibold mt-0.5 '+(me?'text-right mr-1':'ml-1')+' tnum">'+hh(m.t)+' น.</div></div></div>';
+}
+function chatRender(){
+  const f=cur(); if(!f) return;
+  $('#cName').textContent=f.owner; $('#cAv').textContent=f.owner.trim()[0];
+  const ms=S.chat[f.id];
+  $('#chat').innerHTML=ms.length?ms.map(m=>bubble(m,f.owner)).join('')
+    :'<div class="h-full grid place-items-center text-center px-6"><div>'+
+     '<p class="text-[13px] font-bold text-slate-600">เริ่มเจรจากับ '+esc(f.owner)+'</p>'+
+     '<p class="text-[11.5px] text-slate-400 mt-0.5">ส่งข้อความเพื่อสอบถามราคาและปริมาณ</p></div></div>';
+  $('#quick').innerHTML=QUICK.map(q=>'<button class="qr shrink-0 h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11.5px] font-bold text-slate-700 transition-colors cursor-pointer whitespace-nowrap">'+esc(q)+'</button>').join('');
+  ic(); sc();
+}
+const sc=()=>{const b=$('#chat'); if(b) b.scrollTop=b.scrollHeight;};
+const push=(f,who,text)=>{ S.chat[f.id].push({who:who,text:text,t:new Date()}); if(S.sel===f.id) chatRender(); };
+function typing(){
+  const el=document.createElement('div'); el.id='typing'; el.className='flex justify-start animate-fadeUp';
+  el.innerHTML='<div class="px-3 py-2.5 rounded-2xl rounded-bl-md bg-white border border-slate-200 flex gap-1">'+
+    '<span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>'+
+    '<span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay:.14s"></span>'+
+    '<span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay:.28s"></span></div>';
+  $('#chat').appendChild(el); sc();
+}
+function bot(f,text,delay){
+  const open=S.sel===f.id&&S.tab==='chat';
+  if(open) typing();
+  setTimeout(function(){
+    const tp=document.getElementById('typing'); if(tp) tp.remove();
+    push(f,'them',text);
+    if(!open) toast('ข้อความใหม่จาก '+f.owner,'message-circle');
+  }, delay||1300);
+}
+$('#cForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=cur(); if(!f) return;
+  const v=$('#cIn').value.trim(); if(!v) return;
+  $('#cIn').value=''; push(f,'me',v);
+  bot(f,reply(v,f),1200+Math.random()*800);
+});
+$('#quick').addEventListener('click',e=>{ const b=e.target.closest('.qr'); if(!b) return;
+  $('#cIn').value=b.textContent; $('#cForm').requestSubmit(); });
+
+function reply(txt,f){
+  const s=txt.toLowerCase(), r=remain(f);
+  if(/ไม่ถึง|ขาด|คลาดเคลื่อน|ไม่ครบ|เสียหาย/.test(s))
+    return 'ตามเงื่อนไขระบบครับ ถ้าส่งได้ในช่วง ±'+f.tol+'% ถือว่าครบสัญญา ถ้าขาดกว่านั้นระบบคืน'+
+           (isSpot(f)?'เงิน':'มัดจำ')+'ตามส่วน และผมโดนหักค่าปรับ 5% ของส่วนที่ขาดครับ';
+  if(/ราคา|บาท|กิโล|กก/.test(s))
+    return 'ราคาล่าสุด ฿'+f.price+'/กก. ครับ ('+(f.chg>=0?'ขึ้น':'ลง')+' '+Math.abs(f.chg).toFixed(1)+'% ใน 7 วัน) รับเกิน '+nf(Math.round(f.lot*.6))+' '+f.unit+' ลดให้ได้อีกนิดครับ';
+  if(/กี่ตัน|ปริมาณ|เหลือ|โควตา/.test(s))
+    return r>0 ? 'ล็อตนี้ '+nf(f.lot)+' '+f.unit+' ครับ จองไปแล้ว '+nf(f.lot-r)+' เหลืออีก '+nf(r)+' '+f.unit
+               : 'ล็อตนี้เต็มแล้วครับ รอบหน้าผมจะแจ้งให้ทราบก่อนใครเลยครับ';
+  if(/รับรอง|มาตรฐาน|gap|gmp/.test(s))
+    return f.cat==='aqua'?'ฟาร์มผมได้ GAP กรมประมงครับ เดี๋ยวแนบไฟล์ให้ในระบบนะครับ':'แปลงผมได้ GAP กรมวิชาการเกษตรครับ เดี๋ยวแนบไฟล์ให้ในระบบ';
+  if(/ตรวจ|นัด|ดูของ|ดูแปลง|ดูบ่อ|หน้างาน/.test(s))
+    return isSpot(f)?'ล็อตนี้เป็นสปอตครับ ดูของได้ที่จุดรับเลย ไม่ต้องนัดล่วงหน้า'
+                    :'ยินดีครับ วางมัดจำแล้วนัดเข้ามาได้เลย ช่วง '+fmtD(f.start)+' สะดวกครับ แจ้งล่วงหน้า 2 วันพอ';
+  if(/มัดจำ|escrow|โอน|ชำระ/.test(s))
+    return isSpot(f)?'สปอตชำระเต็มจำนวนผ่าน Escrow ครับ ผมกันของไว้ให้ทันทีที่เงินเข้า'
+                    :'วางมัดจำ 30% ผ่าน Escrow ได้เลยครับ ที่เหลือจ่ายตอนส่งมอบ ปลอดภัยทั้งสองฝ่าย';
+  if(/ขนส่ง|รถ|โลจิสติกส์/.test(s)) return 'ขนส่งผมมีรถห้องเย็นช่วยได้ครับ คิดตามระยะทางจากหน้าฟาร์ม';
+  if(/สวัสดี|hello|hi/.test(s)) return 'สวัสดีครับ ผม'+f.owner+' สนใจล็อต'+f.crop+'ใช่ไหมครับ';
+  return GEN[Math.floor(Math.random()*GEN.length)];
+}
+
+/* ══════════════════════════════════════════════════════
+   10. BOOT
+   ══════════════════════════════════════════════════════ */
+paintCat(); paintCt(); paintAvail(); renderList(); setTab('main'); ic();
+setTimeout(()=>toast(F.length+' ล็อตในตลาด · '+F.filter(isSpot).length+' สปอต / '+F.filter(f=>!isSpot(f)).length+' ล่วงหน้า','crosshair'),600);
+</script>
+</body>
+</html>
