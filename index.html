@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>YieldSpot — ตลาดสปอต &amp; สัญญาล่วงหน้าระยะสั้น</title>
+<title>YieldSpot — ตลาดผลผลิตพร้อมส่ง &amp; จองล่วงหน้า</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -77,7 +77,7 @@ tailwind.config = {
       </div>
       <div class="hidden sm:block leading-tight">
         <div class="font-extrabold text-[15px] tracking-tight text-slate-900">YieldSpot</div>
-        <div class="text-[10.5px] text-slate-500 font-medium">Spot &amp; Short-term Forward Market</div>
+        <div class="text-[10.5px] text-slate-500 font-medium">ซื้อผลผลิตพร้อมส่ง &amp; จองล่วงหน้า</div>
       </div>
     </div>
 
@@ -91,38 +91,73 @@ tailwind.config = {
                focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors" />
     </div>
 
-    <div class="relative shrink-0">
-      <label for="crop" class="sr-only">ชนิดผลผลิต</label>
-      <select id="crop"
-        class="h-10 pl-3 pr-8 rounded-xl bg-slate-100 border border-transparent text-sm font-semibold appearance-none cursor-pointer max-w-[9.5rem]
-               focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors">
-        <option value="all">สินค้าทั้งหมด</option>
-      </select>
-      <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+    <!-- ตัวกรองทุกตัวยุบอยู่ในเมนูนี้ หัวบาร์เลยเหลือแค่ค้นหา และใช้ได้ครบทุกขนาดจอ -->
+    <div id="filterWrap" class="relative shrink-0">
+      <button id="btnFilter" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filterPanel">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">ตัวกรอง</span>
+        <span id="fCount" class="hidden min-w-[1.25rem] h-5 px-1.5 place-items-center rounded-full bg-brand-600 text-white text-[11px] font-extrabold tnum">0</span>
+        <i data-lucide="chevron-down" class="w-4 h-4 opacity-50"></i>
+      </button>
+
+      <div id="filterPanel"
+        class="hidden absolute right-0 top-full mt-2 w-[19rem] max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl
+               border border-slate-200 shadow-xl shadow-slate-900/10 p-3.5 space-y-3.5 animate-fadeUp">
+
+        <div class="flex items-center justify-between">
+          <span class="text-[12.5px] font-extrabold text-slate-900">ตัวกรอง</span>
+          <button id="btnClear" class="text-[11.5px] font-bold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer">ล้างทั้งหมด</button>
+        </div>
+
+        <div>
+          <label for="crop" class="block text-[11px] font-bold text-slate-500 mb-1.5">ชนิดผลผลิต</label>
+          <div class="relative">
+            <select id="crop"
+              class="w-full h-9 pl-3 pr-8 rounded-lg bg-slate-100 border border-transparent text-[13px] font-semibold appearance-none cursor-pointer
+                     focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-colors">
+              <option value="all">สินค้าทั้งหมด</option>
+            </select>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[11px] font-bold text-slate-500 mb-1.5">หมวดสินค้า</span>
+          <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="กรองตามหมวด">
+            <button data-cat="all"   class="cat-btn">ทั้งหมด</button>
+            <button data-cat="fruit" class="cat-btn">ผลไม้</button>
+            <button data-cat="field" class="cat-btn">พืชไร่</button>
+            <button data-cat="aqua"  class="cat-btn">สัตว์น้ำ</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[11px] font-bold text-slate-500 mb-1.5">รูปแบบการซื้อ</span>
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl" role="group" aria-label="กรองตามรูปแบบการซื้อ">
+            <button data-ct="all"  class="ct-btn">ทั้งหมด</button>
+            <button data-ct="spot" class="ct-btn">พร้อมส่ง</button>
+            <button data-ct="fwd"  class="ct-btn">จองล่วงหน้า</button>
+          </div>
+          <dl class="mt-2 space-y-1 text-[10.5px] leading-relaxed text-slate-500">
+            <div class="flex gap-1.5">
+              <dt class="font-extrabold text-brand-700 shrink-0">พร้อมส่ง</dt>
+              <dd>ของมีอยู่แล้ว รับได้ภายใน 7 วัน จ่ายเต็มจำนวนผ่าน Escrow</dd>
+            </div>
+            <div class="flex gap-1.5">
+              <dt class="font-extrabold text-slate-700 shrink-0">จองล่วงหน้า</dt>
+              <dd>ของยังไม่ถึงรอบเก็บ วางมัดจำ 30% จองไว้ แล้วเข้าไปดูหน้างานก่อนรับ</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="space-y-1.5">
+          <button id="btnAvail"><i data-lucide="package-open" class="w-4 h-4"></i>เฉพาะที่ยังว่าง</button>
+          <button id="btnStar"><i data-lucide="star" class="w-4 h-4"></i>เครดิต 4★+</button>
+        </div>
+      </div>
     </div>
 
-    <div class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0" role="group" aria-label="กรองตามหมวด">
-      <button data-cat="all"   class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ทั้งหมด</button>
-      <button data-cat="fruit" class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ผลไม้</button>
-      <button data-cat="field" class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">พืชไร่</button>
-      <button data-cat="aqua"  class="cat-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">สัตว์น้ำ</button>
-    </div>
-
-    <div class="hidden xl:flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0" role="group" aria-label="กรองตามประเภทสัญญา">
-      <button data-ct="all"  class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ทุกสัญญา</button>
-      <button data-ct="spot" class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">สปอต</button>
-      <button data-ct="fwd"  class="ct-btn h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer">ล่วงหน้า</button>
-    </div>
-
-    <div class="flex-1 md:flex-none"></div>
-
-    <button id="btnAvail" class="hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0">
-      <i data-lucide="package-open" class="w-4 h-4"></i>เฉพาะที่ยังว่าง
-    </button>
-
-    <button id="btnStar" class="hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0">
-      <i data-lucide="star" class="w-4 h-4"></i>เครดิต 4★+
-    </button>
+    <div class="flex-1"></div>
 
     <button id="btnList" class="lg:hidden h-10 w-10 grid place-items-center rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer" aria-label="เปิดรายการ">
       <i data-lucide="list" class="w-5 h-5 text-slate-600"></i>
@@ -451,7 +486,7 @@ const CAT = {
   aqua :{ label:'สัตว์น้ำ', icon:'fish'  }
 };
 
-/* สองสายพานที่ต่างกันจริง — ของสปอตส่งมอบทันที ไม่ต้องรอนัดดูหน้างาน */
+/* สองสายพานที่ต่างกันจริง — ของพร้อมส่งรับได้เลย ไม่ต้องรอนัดดูหน้างาน */
 const FLOW = {
   spot: [
     { n:'พูดคุยเจรจา', en:'In Discussion', icon:'messages-square',
@@ -490,6 +525,18 @@ const RAW = [
  ['Y-09','เงาะโรงเรียน บ้านนาสาร','ชูศักดิ์ แซ่ลิ้ม','สุราษฎร์ธานี',8.7906,99.3711,'fruit','เงาะ',12,26,38,-3.4,9,20,'','A (ปลายฤดู)','ตัน',0,0,[22,25,26],87,15,0,88,0],
  ['Y-10','ส้มโอขาวใหญ่ อัมพวา','เพ็ญศรี จันทร์ฉาย','สมุทรสงคราม',13.4258,99.9553,'fruit','ส้มโอ',15,15,55,1.9,17,25,'','A','ตัน',9,2,[13,14,15],90,13,0,92,0],
  ['Y-11','กล้วยหอมทอง ท่ามะกา','วรรณา ทับทิม','กาญจนบุรี',14.0227,99.7628,'fruit','กล้วยหอม',5,44,24,0.4,2,0,'ทุก 14 วัน','ส่งออก','ตัน',5,2,[38,40,42],93,27,0,96,0],
+ ['Y-31','มังคุดคีรีรัฐนิคม','ประยูร ทองอยู่','สุราษฎร์ธานี',8.9600,98.9400,'fruit','มังคุด',30,30,62,3.8,20,22,'','AA (คัดส่งออก)','ตัน',8,0,[26,28,31],90,16,0,89,0],
+ ['Y-32','มังคุดเขาคิชฌกูฏ','อรทัย ภู่ระหงษ์','จันทบุรี',12.8500,102.1500,'fruit','มังคุด',24,24,75,-2.2,12,18,'','AA (มันปู)','ตัน',10,1,[20,22,23],92,19,0,93,0],
+ ['Y-33','ลิ้นจี่ฮงฮวย แม่ใจ','คำปัน อินต๊ะวงศ์','พะเยา',19.3500,99.8000,'fruit','ลิ้นจี่',14,14,45,4.5,26,16,'','A (ฮงฮวย)','ตัน',3,0,[11,12,13],86,10,0,84,1],
+ ['Y-34','สตรอว์เบอร์รีสะเมิง','นฤมล ดอยงาม','เชียงใหม่',18.8500,98.7200,'fruit','สตรอว์เบอร์รี',3,12,180,6.8,5,0,'ทุก 3 วัน','พันธุ์ 80 เกรดพรีเมียม','ตัน',1,1,[9,10,11],88,22,0,91,0],
+ ['Y-35','แก้วมังกรเนื้อแดง เขาค้อ','สมเกียรติ ผาสุก','เพชรบูรณ์',16.6600,101.0500,'fruit','แก้วมังกร',11,34,32,-1.5,4,0,'ทุก 10 วัน','เนื้อแดงเบอร์ 1','ตัน',4,0,[29,31,33],85,14,0,87,1],
+ ['Y-36','ฝรั่งกิมจู สามพราน','กิตติศักดิ์ สวนทอง','นครปฐม',13.7200,100.2100,'fruit','ฝรั่ง',6,52,22,0.8,2,0,'ทุกสัปดาห์','เบอร์ 1 (3-4 ผล/กก.)','ตัน',2,2,[46,49,51],91,30,0,94,0],
+ ['Y-37','ชมพู่ทับทิมจันท์ บ้านแพ้ว','มาลี คลองใหญ่','สมุทรสาคร',13.5500,100.0200,'fruit','ชมพู่',8,20,48,2.1,6,0,'ทุก 7 วัน','AA ห่อผล','ตัน',3,0,[17,18,19],89,12,0,88,0],
+ ['Y-38','มะละกอฮอลแลนด์ ปากช่อง','อนุชา ไร่สุข','นครราชสีมา',14.7100,101.4200,'fruit','มะละกอ',20,96,18,-3.1,3,0,'ทุก 10 วัน','เกรดตลาดสด','ตัน',6,0,[84,90,93],82,21,0,85,1],
+ ['Y-39','สับปะรดภูแล เชียงราย','จิราพร แสนคำ','เชียงราย',19.9500,99.8500,'fruit','สับปะรดภูแล',45,45,28,1.2,35,24,'','ผลเล็กคัดพิเศษ','ตัน',12,0,[39,42,44],87,17,0,86,0],
+ ['Y-40','องุ่นไชน์มัสแคท หัวหิน','พิชัย เนินทราย','ประจวบคีรีขันธ์',12.5700,99.9600,'fruit','องุ่น',4,4,320,7.4,52,20,'','พรีเมียม Brix 18+','ตัน',1,0,[2,3,4],84,6,0,82,0],
+ ['Y-41','ทุเรียนภูเขาไฟ ขุนหาญ','บุญส่ง ศรีลาวงศ์','ศรีสะเกษ',14.6000,104.4200,'fruit','ทุเรียน',16,16,165,5.6,30,20,'','AA (ภูเขาไฟ GI)','ตัน',9,2,[12,14,15],93,20,0,92,0],
+ ['Y-42','กล้วยไข่กำแพงเพชร','ระเบียบ ทุ่งเจริญ','กำแพงเพชร',16.4800,99.5200,'fruit','กล้วยไข่',7,60,20,-0.6,7,0,'ทุก 14 วัน','เบอร์ 1 ส่งออก','ตัน',7,0,[52,56,58],88,25,0,90,1],
 
  ['Y-12','ปาล์มน้ำมัน พุนพิน','ประเสริฐ ทองใส','สุราษฎร์ธานี',9.1382,99.3215,'field','ปาล์มน้ำมัน',40,480,6.2,1.6,4,0,'ทุก 15 วัน','ทะลายสด OER 18%','ตัน',12,1,[430,455,468],96,63,0,97,0],
  ['Y-13','ปาล์มน้ำมัน อ่าวลึก','สมพร ชูใจ','กระบี่',8.3806,98.7203,'field','ปาล์มน้ำมัน',30,365,6.0,1.6,6,0,'ทุก 15 วัน','ทะลายสด OER 17.5%','ตัน',0,0,[320,341,352],92,41,0,90,1],
@@ -501,6 +548,15 @@ const RAW = [
  ['Y-19','ข้าวหอมมะลิทุ่งกุลา ราษีไศล','คำพัน ศรีสมบัติ','ศรีสะเกษ',15.3400,104.1300,'field','ข้าวหอมมะลิ',320,320,16.2,1.4,83,35,'','กข.105 ชั้น 1','ตัน',200,2,[300,318,326],95,28,0,94,0],
  ['Y-20','ข้าวหอมมะลิ ท่าตูม','บุญเลิศ พรมมา','สุรินทร์',15.3167,103.6833,'field','ข้าวหอมมะลิ',260,260,15.8,1.4,88,35,'','กข.105 ชั้น 1','ตัน',40,1,[248,255,266],91,21,0,89,1],
  ['Y-21','กาแฟกะลาอราบิก้า แม่ลาน้อย','พาแอ พนากุล','แม่ฮ่องสอน',18.4000,97.9333,'field','กาแฟ',6,18,210,6.3,2,0,'สต็อกพร้อมส่ง','กะลา A (ฤดู 68/69)','ตัน',1,1,[14,16,17],94,17,0,96,0],
+ ['Y-43','ข้าวเหนียว กข6 เชียงคาน','ทองพูล แก้วดวงดี','เลย',17.8900,101.6500,'field','ข้าวเหนียว',240,240,13.5,2.2,92,30,'','กข.6 ความชื้น 15%','ตัน',60,0,[222,231,238],89,24,0,88,1],
+ ['Y-44','กระเทียมแม่ฮ่องสอน','ส่างคำ ไพรพนา','แม่ฮ่องสอน',19.3000,97.9700,'field','กระเทียม',12,12,78,8.2,58,18,'','แห้งคัดเบอร์ใหญ่','ตัน',2,0,[10,11,12],85,9,0,83,1],
+ ['Y-45','หอมแดงลำพูน','แสงเดือน ยาวิชัย','ลำพูน',18.5800,99.0000,'field','หอมแดง',30,30,34,-4.6,47,20,'','แห้งมัดจุก เบอร์ 1','ตัน',11,1,[26,28,29],88,18,0,90,0],
+ ['Y-46','พริกขี้หนูสด ชัยภูมิ','ประจวบ ดินแดง','ชัยภูมิ',15.8000,102.0300,'field','พริกขี้หนู',5,42,85,11.5,3,0,'ทุก 5 วัน','สดคัดแดง','ตัน',1,0,[36,39,41],80,13,0,79,2],
+ ['Y-47','มันฝรั่งโรงงาน พบพระ','วิรัตน์ ห้วยหิน','ตาก',16.4200,98.6800,'field','มันฝรั่ง',130,130,14.5,0.9,68,26,'','สัญญาโรงงาน เกรด A','ตัน',40,0,[118,124,128],94,32,0,96,0],
+ ['Y-48','ชาอัสสัม แม่ฟ้าหลวง','อาทู่ ผาสูง','เชียงราย',20.2800,99.8300,'field','ชา',9,110,10,1.8,5,0,'ทุก 12 วัน','ยอดชา 1 ใบ 2 ยอด','ตัน',3,1,[96,102,107],91,36,0,93,0],
+ ['Y-49','ข้าวไรซ์เบอร์รี่ สุวรรณภูมิ','สมคิด นาทุ่ง','ร้อยเอ็ด',15.6000,103.8000,'field','ข้าวไรซ์เบอร์รี่',85,85,24,1.1,86,32,'','อินทรีย์ Organic Thailand','ตัน',20,0,[76,80,83],92,15,0,91,0],
+ ['Y-50','อ้อยโรงงาน ด่านช้าง','เกรียงไกร ด่านทอง','สุพรรณบุรี',14.8300,99.5500,'field','อ้อยโรงงาน',900,900,1.4,3.4,74,60,'','ซีซี 12+ ส่งหน้าโรงงาน','ตัน',300,0,[820,868,905],86,27,0,89,1],
+ ['Y-51','ยางก้อนถ้วย บึงกาฬ','สุรชัย ป่ายาง','บึงกาฬ',18.3600,103.6500,'field','ยางพารา',12,145,26,-5.4,4,0,'ทุก 10 วัน','DRC 55%','ตัน',4,0,[130,138,142],83,30,0,87,2],
 
  ['Y-22','กุ้งขาวแวนนาไม ปากพนัง','สมหมาย ทะเลใส','นครศรีธรรมราช',8.3536,100.2004,'aqua','กุ้งขาว',40,40,172,-2.1,55,2,'','ไซซ์ 60 ตัว/กก.','ตัน',16,2,[36,38,40],92,23,0,90,0],
  ['Y-23','กุ้งขาวแวนนาไม บ้านแหลม','ปรีชา น้ำเค็ม','เพชรบุรี',13.2003,99.9667,'aqua','กุ้งขาว',27,27,158,-2.1,70,2,'','ไซซ์ 70 ตัว/กก.','ตัน',0,0,[24,26,27],89,16,0,86,1],
@@ -510,7 +566,16 @@ const RAW = [
  ['Y-27','หอยแมลงภู่ อ่างศิลา','ณรงค์ ชายทะเล','ชลบุรี',13.3200,100.9200,'aqua','หอยแมลงภู่',8,65,22,-1.4,4,0,'รายสัปดาห์','เบอร์กลาง','ตัน',2,1,[58,60,62],84,25,0,88,1],
  ['Y-28','ปลาทูสด แพปลามหาชัย','สุชาติ เรือทอง','สมุทรสาคร',13.5475,100.2740,'aqua','ปลาทู',4,31,95,4.8,1,0,'เข้าท่าทุกเช้า','สดคัดพิเศษ','ตัน',0,0,[28,29,30],81,20,1,79,2],
  ['Y-29','กุ้งก้ามกราม บางเลน','ธีรพงศ์ นาคทอง','นครปฐม',14.0089,100.1739,'aqua','กุ้งก้ามกราม',16,16,255,3.6,80,2,'','ไซซ์ 20 ตัว/กก.','ตัน',5,1,[14,15,16],88,14,0,85,1],
- ['Y-30','ปลาหมึกกล้วย ปากน้ำชุมพร','วิรัช คลื่นลม','ชุมพร',10.4930,99.1830,'aqua','ปลาหมึก',3,22,185,-5.2,2,0,'เข้าท่าทุก 3 วัน','สดแช่น้ำแข็ง','ตัน',0,0,[19,20,21],85,18,1,80,2]
+ ['Y-30','ปลาหมึกกล้วย ปากน้ำชุมพร','วิรัช คลื่นลม','ชุมพร',10.4930,99.1830,'aqua','ปลาหมึก',3,22,185,-5.2,2,0,'เข้าท่าทุก 3 วัน','สดแช่น้ำแข็ง','ตัน',0,0,[19,20,21],85,18,1,80,2],
+ ['Y-52','หอยนางรมกันตัง','หมัดเส็น บินหมัด','ตรัง',7.4100,99.5200,'aqua','หอยนางรม',6,44,90,2.6,6,0,'ทุก 10 วัน','เบอร์จัมโบ้','ตัน',2,0,[38,41,43],88,19,0,89,0],
+ ['Y-53','ปูม้าสด ปากน้ำระนอง','ชาญชัย เกลียวคลื่น','ระนอง',9.9600,98.6300,'aqua','ปูม้า',3,26,240,-3.8,2,0,'เข้าท่าทุก 2 วัน','ไซซ์ 3-4 ตัว/กก.','ตัน',0,0,[22,24,25],79,11,1,76,2],
+ ['Y-54','ปลาดุกบิ๊กอุย บางบัวทอง','พเยาว์ บ่อทอง','นนทบุรี',13.9200,100.4200,'aqua','ปลาดุก',9,78,52,0.5,3,0,'ทุกสัปดาห์','ไซซ์ 3 ตัว/กก.','ตัน',4,2,[70,74,76],92,41,0,95,0],
+ ['Y-55','ปลาสลิดบางบ่อ','สมพงษ์ บางบ่อ','สมุทรปราการ',13.5000,100.8500,'aqua','ปลาสลิด',5,34,120,3.2,40,14,'','ไซซ์ 5 ตัว/กก.','ตัน',1,0,[30,32,33],87,14,0,86,1],
+ ['Y-56','หอยแครง ดอนสัก','นิตยา ดอนสัก','สุราษฎร์ธานี',9.3100,99.6900,'aqua','หอยแครง',14,90,110,-1.9,50,16,'','ไซซ์ 80 ตัว/กก.','ตัน',5,1,[78,84,88],85,17,0,84,1],
+ ['Y-57','ปลาเก๋ากระชัง เกาะยาว','อารีย์ เกาะยาว','พังงา',8.1200,98.5800,'aqua','ปลาเก๋า',7,7,260,4.1,62,18,'','ไซซ์ 1.2 กก.','ตัน',2,0,[5,6,7],90,10,0,88,0],
+ ['Y-58','กุ้งกุลาดำ ปากพะยูน','ยูโสบ หมัดหมาน','พัทลุง',7.3400,100.3100,'aqua','กุ้งกุลาดำ',18,18,320,5.9,76,2,'','ไซซ์ 30 ตัว/กก.','ตัน',6,1,[15,16,18],91,13,0,90,1],
+ ['Y-59','ปลาช่อนบ่อดิน ผักไห่','ถวิล ท่าเรือ','พระนครศรีอยุธยา',14.4400,100.3600,'aqua','ปลาช่อน',6,48,95,1.4,5,0,'ทุกสัปดาห์','ไซซ์ 700 ก.','ตัน',6,0,[42,45,47],89,28,0,92,0],
+ ['Y-60','ปูทะเลสตูล','ฟาริดา สังข์ทอง','สตูล',6.6200,100.0700,'aqua','ปูทะเล',4,30,380,6.2,44,12,'','ตัวผู้ 3 ขีดขึ้น','ตัน',1,0,[26,28,29],86,12,0,85,1]
 ];
 
 const KEYS=['id','name','owner','prov','lat','lng','cat','crop','lot','annual','price','chg',
@@ -525,9 +590,9 @@ const fmtD = d => d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year
 
 /* ป้ายสัญญาคำนวณจากวันส่งมอบจริง จึงขัดแย้งกันเองไม่ได้ */
 function contractOf(days){
-  if(days <= 7) return { flow:'spot', label:'สปอต', short:'สปอต' };
+  if(days <= 7) return { flow:'spot', label:'พร้อมส่งทันที', short:'พร้อมส่ง' };
   const b = days<=30?30:days<=60?60:days<=90?90:120;
-  return { flow:'fwd', label:'ล่วงหน้า '+b+' วัน', short:b+' วัน' };
+  return { flow:'fwd', label:'จองล่วงหน้า '+b+' วัน', short:'จอง '+b+' วัน' };
 }
 
 function volStat(h){
@@ -763,7 +828,7 @@ function renderList(){
   $('#k1').textContent=l.length;
   $('#k2').innerHTML=nf(rTon)+'<span class="text-[11px] font-bold"> ตัน</span>';
   $('#k3').innerHTML=nf(rVal/1e6)+'<span class="text-[11px] font-bold"> ลบ.</span>';
-  ic(); mark();
+  paintFilter(); ic(); mark();
 }
 
 [...new Set(F.map(f=>f.crop))].sort((a,b)=>a.localeCompare(b,'th')).forEach(c=>{
@@ -772,7 +837,7 @@ function renderList(){
 let tq; $('#q').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{S.q=e.target.value;renderList();},180);});
 $('#crop').addEventListener('change',e=>{S.crop=e.target.value;renderList();});
 
-const BASE_SEG='h-8 px-3 rounded-lg text-[13px] font-bold transition-colors cursor-pointer ';
+const BASE_SEG='h-8 px-1 rounded-lg text-[12.5px] font-bold transition-colors cursor-pointer ';
 function paintSeg(sel,attr,val,cls){ $$(sel).forEach(b=>{
   const on=b.dataset[attr]===val;
   b.className=cls+BASE_SEG+(on?'bg-white text-slate-900 shadow-sm':'text-slate-500 hover:text-slate-800');
@@ -785,17 +850,40 @@ $$('.ct-btn').forEach(b=>b.addEventListener('click',()=>{S.ct=b.dataset.ct;paint
 $('#btnAvail').addEventListener('click',()=>{S.availOnly=!S.availOnly;paintAvail();renderList();});
 $('#btnStar').addEventListener('click',()=>{S.starOnly=!S.starOnly;paintStar();renderList();});
 function paintStar(){
-  $('#btnStar').className='hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0 '+
+  $('#btnStar').className='w-full inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-[12.5px] font-bold transition-colors cursor-pointer '+
     (S.starOnly?'bg-amber-50 border-amber-300 text-amber-800':'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
   ic();
 }
 function paintAvail(){
-  $('#btnAvail').className='hidden lg:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0 '+
+  $('#btnAvail').className='w-full inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-[12.5px] font-bold transition-colors cursor-pointer '+
     (S.availOnly?'bg-brand-50 border-brand-300 text-brand-800':'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
   ic();
 }
-$('#btnReset').addEventListener('click',()=>{S.q='';S.crop='all';S.cat='all';S.ct='all';S.availOnly=false;S.starOnly=false;
-  $('#q').value='';$('#crop').value='all';paintCat();paintCt();paintAvail();paintStar();renderList();});
+function resetFilters(){
+  S.q='';S.crop='all';S.cat='all';S.ct='all';S.availOnly=false;S.starOnly=false;
+  $('#q').value='';$('#crop').value='all';paintCat();paintCt();paintAvail();paintStar();renderList();
+}
+$('#btnReset').addEventListener('click',()=>{resetFilters();openFilter(false);});
+$('#btnClear').addEventListener('click',resetFilters);
+
+/* ── เมนูตัวกรอง ── */
+const fWrap=$('#filterWrap'), fBtn=$('#btnFilter'), fPanel=$('#filterPanel');
+const fOpen=()=>!fPanel.classList.contains('hidden');
+const fCount=()=>(S.crop!=='all')+(S.cat!=='all')+(S.ct!=='all')+S.availOnly+S.starOnly;
+
+function paintFilter(){
+  const n=fCount(), open=fOpen();
+  fBtn.className='inline-flex items-center gap-2 h-10 pl-3 pr-2.5 rounded-xl border text-[13px] font-bold transition-colors cursor-pointer shrink-0 '+
+    (n||open ? 'bg-brand-50 border-brand-300 text-brand-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+  const b=$('#fCount');
+  b.textContent=n; b.classList.toggle('hidden',!n); b.classList.toggle('grid',!!n);
+  fBtn.setAttribute('aria-expanded',open);
+}
+function openFilter(o){ fPanel.classList.toggle('hidden',!o); paintFilter(); ic(); }
+
+fBtn.addEventListener('click',e=>{e.stopPropagation();openFilter(!fOpen());});
+document.addEventListener('click',e=>{ if(fOpen() && !fWrap.contains(e.target)) openFilter(false); });
+addEventListener('keydown',e=>{ if(e.key==='Escape' && fOpen()) openFilter(false); });
 $('#list').addEventListener('click',e=>{const c=e.target.closest('.fc'); if(c) select(c.dataset.id,true);});
 
 const side=o=>{ $('#sidebar').classList.toggle('-translate-x-full',!o); $('#scrim').classList.toggle('hidden',!o); };
@@ -931,7 +1019,7 @@ function deal(){
   const d=D(f), flow=f.flow, st=d.stage, last=flow.length-1;
 
   bars(f);
-  $('#pFlowLbl').textContent=(isSpot(f)?'สายสปอต ':'สายล่วงหน้า ')+flow.length+' ขั้น · '+f.contract.label;
+  $('#pFlowLbl').textContent=(isSpot(f)?'แบบพร้อมส่ง ':'แบบจองล่วงหน้า ')+flow.length+' ขั้น · '+f.contract.label;
   $('#pChip').innerHTML='<span class="w-1.5 h-1.5 rounded-full '+(st===0?'bg-slate-400':st===last?'bg-brand-600':'bg-amber-500')+'"></span>'+flow[st].n;
   $('#pChip').className='shrink-0 px-2.5 h-7 inline-flex items-center gap-1.5 rounded-lg border text-[12px] font-extrabold '+
     (st===0?'bg-slate-100 border-slate-200 text-slate-700':st===last?'bg-brand-50 border-brand-200 text-brand-800':'bg-amber-50 border-amber-200 text-amber-800');
@@ -1169,10 +1257,10 @@ function reply(txt,f){
   if(/รับรอง|มาตรฐาน|gap|gmp/.test(s))
     return f.cat==='aqua'?'ฟาร์มผมได้ GAP กรมประมงครับ เดี๋ยวแนบไฟล์ให้ในระบบนะครับ':'แปลงผมได้ GAP กรมวิชาการเกษตรครับ เดี๋ยวแนบไฟล์ให้ในระบบ';
   if(/ตรวจ|นัด|ดูของ|ดูแปลง|ดูบ่อ|หน้างาน/.test(s))
-    return isSpot(f)?'ล็อตนี้เป็นสปอตครับ ดูของได้ที่จุดรับเลย ไม่ต้องนัดล่วงหน้า'
+    return isSpot(f)?'ล็อตนี้เป็นของพร้อมส่งครับ ดูของได้ที่จุดรับเลย ไม่ต้องนัดล่วงหน้า'
                     :'ยินดีครับ วางมัดจำแล้วนัดเข้ามาได้เลย ช่วง '+fmtD(f.start)+' สะดวกครับ แจ้งล่วงหน้า 2 วันพอ';
   if(/มัดจำ|escrow|โอน|ชำระ/.test(s))
-    return isSpot(f)?'สปอตชำระเต็มจำนวนผ่าน Escrow ครับ ผมกันของไว้ให้ทันทีที่เงินเข้า'
+    return isSpot(f)?'ของพร้อมส่งชำระเต็มจำนวนผ่าน Escrow ครับ ผมกันของไว้ให้ทันทีที่เงินเข้า'
                     :'วางมัดจำ 30% ผ่าน Escrow ได้เลยครับ ที่เหลือจ่ายตอนส่งมอบ ปลอดภัยทั้งสองฝ่าย';
   if(/ขนส่ง|รถ|โลจิสติกส์/.test(s)) return 'ขนส่งผมมีรถห้องเย็นช่วยได้ครับ คิดตามระยะทางจากหน้าฟาร์ม';
   if(/สวัสดี|hello|hi/.test(s)) return 'สวัสดีครับ ผม'+f.owner+' สนใจล็อต'+f.crop+'ใช่ไหมครับ';
@@ -1183,7 +1271,154 @@ function reply(txt,f){
    10. BOOT
    ══════════════════════════════════════════════════════ */
 paintCat(); paintCt(); paintAvail(); paintStar(); renderList(); setTab('main'); ic();
-setTimeout(()=>toast(F.length+' ล็อตในตลาด · '+F.filter(isSpot).length+' สปอต / '+F.filter(f=>!isSpot(f)).length+' ล่วงหน้า','crosshair'),600);
+setTimeout(()=>toast(F.length+' ล็อตในตลาด · '+F.filter(isSpot).length+' พร้อมส่ง / '+F.filter(f=>!isSpot(f)).length+' จองล่วงหน้า','crosshair'),600);
+
+/* ══════════════════════════════════════════════════════
+   11. CURSOR TRAIL — เลเยอร์ตกแต่ง แยกขาดจาก logic อื่น
+   ══════════════════════════════════════════════════════ */
+(function(){
+  /* เคารพ prefers-reduced-motion และข้ามอุปกรณ์สัมผัสไปเลย */
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+
+  const LIFE = 420, MAXPT = 64;
+  const cv = document.createElement('canvas');
+  cv.setAttribute('aria-hidden','true');
+  cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999';
+  document.body.appendChild(cv);
+  const cx = cv.getContext('2d');
+
+  let W=0,H=0,dpr=1;
+  const resize=()=>{
+    dpr = Math.min(devicePixelRatio||1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    cv.style.width = W+'px'; cv.style.height = H+'px';
+    cx.setTransform(dpr,0,0,dpr,0,0);
+  };
+  resize(); addEventListener('resize',resize);
+
+  const pts=[], sparks=[];
+  let px=-99,py=-99,lx=-99,ly=-99,spd=0,vx=0,vy=0;
+  let rx=-99,ry=-99,rr=0,rt=0,hot=0,live=false,raf=0;
+
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  const lerp=(a,b,t)=>a+(b-a)*t;
+  const HOT_SEL='button,a,input,select,textarea,[role="button"],.pin,.leaflet-control-zoom a';
+
+  addEventListener('mousemove',e=>{
+    const x=e.clientX, y=e.clientY;
+    if(lx<-90){ lx=x; ly=y; rx=x; ry=y; }
+    const dx=x-lx, dy=y-ly, d=Math.hypot(dx,dy);
+    spd = lerp(spd, d, .3);
+    if(d>0){ vx=lerp(vx,dx/d,.25); vy=lerp(vy,dy/d,.25); }
+    lx=x; ly=y; px=x; py=y;
+
+    pts.push({x,y,t:performance.now()});
+    if(pts.length>MAXPT) pts.shift();
+
+    /* สะเก็ดจะกระเด็นตอนสะบัดเมาส์เร็ว ๆ เท่านั้น */
+    if(spd>16 && sparks.length<48){
+      const a=Math.atan2(vy,vx)+(Math.random()-.5)*2.2, s=Math.random()*1.8+.6;
+      sparks.push({x,y,vx:-Math.cos(a)*s,vy:-Math.sin(a)*s,t:performance.now(),l:340+Math.random()*260});
+    }
+
+    const el=e.target instanceof Element ? e.target.closest(HOT_SEL) : null;
+    rt = el ? 1 : 0;
+    if(!live) start();
+  },{passive:true});
+
+  addEventListener('mouseleave',()=>{ px=py=-99; },{passive:true});
+  addEventListener('blur',()=>{ pts.length=0; sparks.length=0; });
+
+  /* Catmull-Rom ทำให้เส้นลื่นแม้ตัวอย่างจุดจะห่าง */
+  function smooth(a){
+    const o=[];
+    for(let i=0;i<a.length-1;i++){
+      const p0=a[i-1]||a[i], p1=a[i], p2=a[i+1], p3=a[i+2]||p2;
+      for(let s=0;s<4;s++){
+        const t=s/4, t2=t*t, t3=t2*t;
+        o.push({
+          x:.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+          y:.5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3),
+          p:lerp(p1.p,p2.p,t)
+        });
+      }
+    }
+    o.push(a[a.length-1]);
+    return o;
+  }
+
+  function ribbon(sm,mw,scale,alpha){
+    cx.lineCap='round'; cx.lineJoin='round';
+    for(let i=1;i<sm.length;i++){
+      const a=sm[i-1], b=sm[i], p=b.p;
+      cx.beginPath(); cx.moveTo(a.x,a.y); cx.lineTo(b.x,b.y);
+      cx.lineWidth = Math.max(.3, mw*Math.pow(p,.62)*scale);
+      /* ไล่สีจากหางโทนแดงส้มไปหัวโทนแดงสด */
+      cx.strokeStyle = 'hsla('+(374-20*p)+','+(80+10*p)+'%,'+(62-10*p)+'%,'+(alpha*Math.pow(p,.85))+')';
+      cx.stroke();
+    }
+  }
+
+  function frame(){
+    const now=performance.now();
+    cx.clearRect(0,0,W,H);
+
+    while(pts.length && now-pts[0].t>LIFE) pts.shift();
+    spd = lerp(spd,0,.08);
+
+    if(pts.length>1){
+      for(const q of pts) q.p = clamp(1-(now-q.t)/LIFE,0,1);
+      const sm = smooth(pts);
+      const mw = clamp(2+spd*.24, 2, 9.5);
+      ribbon(sm, mw, 3, .075);    /* ชั้นเรืองแสง */
+      ribbon(sm, mw, 1,   .52);   /* ชั้นแกน */
+    }
+
+    /* หัวหางดาว */
+    if(px>-90 && pts.length){
+      const r=clamp(2.1+spd*.1,2.1,5);
+      const g=cx.createRadialGradient(px,py,0,px,py,r*3);
+      g.addColorStop(0,'rgba(255,255,255,.62)');
+      g.addColorStop(.35,'rgba(248,113,113,.48)');
+      g.addColorStop(1,'rgba(239,68,68,0)');
+      cx.fillStyle=g; cx.beginPath(); cx.arc(px,py,r*3,0,6.2832); cx.fill();
+    }
+
+    /* วงแหวนตามหลังแบบสปริง ยืดตามทิศทาง และขยายเมื่ออยู่เหนือของที่กดได้ */
+    if(px>-90){
+      rx=lerp(rx,px,.16); ry=lerp(ry,py,.16);
+      hot=lerp(hot,rt,.14);
+      const tr = 11 + hot*9 + clamp(spd*.1,0,4);
+      rr = lerp(rr,tr,.2);
+      const st = clamp(spd*.014,0,.42);
+      cx.save();
+      cx.translate(rx,ry); cx.rotate(Math.atan2(vy,vx)); cx.scale(1+st,1-st*.7);
+      cx.beginPath(); cx.arc(0,0,rr,0,6.2832);
+      cx.lineWidth=1.25+hot*.75;
+      cx.strokeStyle='rgba(220,38,38,'+(.11+hot*.3)+')';
+      cx.stroke();
+      cx.restore();
+    }
+
+    for(let i=sparks.length-1;i>=0;i--){
+      const s=sparks[i], age=(now-s.t)/s.l;
+      if(age>=1){ sparks.splice(i,1); continue; }
+      s.x+=s.vx; s.y+=s.vy; s.vx*=.94; s.vy*=.94;
+      cx.beginPath(); cx.arc(s.x,s.y,1.5*(1-age)+.3,0,6.2832);
+      cx.fillStyle='rgba(248,113,113,'+(.42*(1-age))+')';
+      cx.fill();
+    }
+
+    /* นิ่งสนิทแล้วหยุด rAF ไว้ก่อน เพื่อไม่กินแบตตอนไม่ขยับ */
+    if(!pts.length && !sparks.length && Math.abs(rx-px)<.5 && Math.abs(ry-py)<.5 && Math.abs(rr-11)<6){
+      live=false; cx.clearRect(0,0,W,H); return;
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  function start(){ if(live) return; live=true; raf=requestAnimationFrame(frame); }
+})();
 </script>
 </body>
 </html>
